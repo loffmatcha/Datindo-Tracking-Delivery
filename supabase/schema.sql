@@ -1,24 +1,38 @@
 -- ============================================================
--- Dispatch & Tracking — Supabase Schema (Source of Truth)
+-- Dispatch & Tracking — Supabase Schema (BASE / RESET ONLY)
 -- ============================================================
--- RESET SCRIPT: Run this on a fresh Supabase project or after
--- dropping all existing tables/types.
+-- RESET SCRIPT: Run this only on a fresh Supabase project or after
+-- dropping all existing tables/types. Never reset a live project.
 --
--- ⚠️  THIS FILE ALONE IS NOT SUFFICIENT. After running it, you MUST
---     also run `supabase/patch_final.sql` (idempotent, non-destructive).
---     The patch supersedes parts of this file and fixes, among others:
---       * storage policies that let ANY authenticated user read/write
---         every object (patch replaces them with task-scoped policies)
---       * the non-atomic, void-returning task status RPC (patch installs
---         `update_task_status_atomic` and friends)
---       * the commented-out FCM webhook triggers (patch installs
---         `on_task_created_notify` / `on_task_changed_notify`)
+-- ⚠️  THIS FILE ALONE IS NOT SUFFICIENT. The canonical apply order and
+--     final-state reference live in `supabase/README.md`.
+--
+--     Apply order:
+--       1. schema.sql                     (this file — base only)
+--       2. patch_final.sql                (task_evidence, atomic RPCs,
+--                                          storage policies, FCM triggers)
+--       3. patch_p1_security.sql          (history/evidence server-only,
+--                                          tasks UPDATE admin-only)
+--       4. patch_task_vehicle_info.sql    (item_name, dimensions,
+--                                          task-level license_plate,
+--                                          create_task_atomic_v2)
+--       5. patch_fix_handle_new_user.sql  (Auth trigger search_path/role)
+--
+--     FCM remediation files (`patch_fcm_single_path.sql`,
+--     `patch_fcm.sql`, `patch_fcm_http_post_schema.sql`) are optional
+--     repair patches. Apply them only when a live audit requires it.
+--
+--     Final state highlights:
+--       * `create_task_atomic` is legacy and intentionally unchanged.
+--       * `create_task_atomic_v2` is the current new-task RPC.
+--       * `drivers.license_plate` is nullable/deprecated; task plates are
+--         stored on `tasks.license_plate`.
+--       * `item_name` and the dimension columns already exist on `tasks`.
+--       * `patch_final.sql` supersedes the legacy status RPC below and
+--         installs `task_evidence`, scoped storage policies and the two
+--         pg_net FCM triggers.
 --     The Dart enum `TaskAction` also gained PICKUP_PROOF and
---     DELIVERY_PROOF; the ALTER TYPE in the patch adds them here.
---
---     Then run `supabase/patch_task_vehicle_info.sql` for item_name,
---     optional dimensions, task-level license_plate, and the versioned
---     `create_task_atomic_v2` RPC.
+--     DELIVERY_PROOF; the ALTER TYPE in patch_final adds them here.
 -- ============================================================
 
 -- Create custom enums

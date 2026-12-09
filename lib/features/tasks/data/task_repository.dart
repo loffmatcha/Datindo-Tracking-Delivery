@@ -55,24 +55,58 @@ class TaskRepository {
     try {
       final row = await _supabase.rpc(
         'create_task_atomic_v2',
-        params: {
-          'p_task_type': taskType,
-          'p_item_name': itemName,
-          'p_vehicle_required': vehicleRequired,
-          'p_item_size': itemSize,
-          'p_pickup_location': pickupLocation,
-          'p_destination_location': destinationLocation,
-          'p_license_plate': licensePlate,
-          'p_assigned_driver_id': assignedDriverId,
-          'p_item_length_cm': itemLengthCm,
-          'p_item_width_cm': itemWidthCm,
-          'p_item_height_cm': itemHeightCm,
-        },
+        params: buildCreateTaskParams(
+          taskType: taskType,
+          itemName: itemName,
+          vehicleRequired: vehicleRequired,
+          itemSize: itemSize,
+          pickupLocation: pickupLocation,
+          destinationLocation: destinationLocation,
+          licensePlate: licensePlate,
+          assignedDriverId: assignedDriverId,
+          itemLengthCm: itemLengthCm,
+          itemWidthCm: itemWidthCm,
+          itemHeightCm: itemHeightCm,
+        ),
       );
       return Result.success(Task.fromJson(_asRow(row)));
     } catch (e) {
       return Result.failure(_mapError(e, fallback: 'Gagal membuat tugas.'));
     }
+  }
+
+  /// Exact parameter map for `create_task_atomic_v2`.
+  ///
+  /// Kept pure so tests can assert the RPC contract without a network client.
+  /// The server re-validates and normalizes; this only fixes the parameter
+  /// names and applies the same trim/uppercase rule to the task plate.
+  @visibleForTesting
+  static Map<String, dynamic> buildCreateTaskParams({
+    required String taskType,
+    required String itemName,
+    required String vehicleRequired,
+    required String itemSize,
+    required String pickupLocation,
+    required String destinationLocation,
+    required String licensePlate,
+    String? assignedDriverId,
+    double? itemLengthCm,
+    double? itemWidthCm,
+    double? itemHeightCm,
+  }) {
+    return {
+      'p_task_type': taskType.trim(),
+      'p_item_name': itemName.trim(),
+      'p_vehicle_required': vehicleRequired.trim(),
+      'p_item_size': itemSize.trim(),
+      'p_pickup_location': pickupLocation.trim(),
+      'p_destination_location': destinationLocation.trim(),
+      'p_license_plate': licensePlate.trim().toUpperCase(),
+      'p_assigned_driver_id': assignedDriverId,
+      'p_item_length_cm': itemLengthCm,
+      'p_item_width_cm': itemWidthCm,
+      'p_item_height_cm': itemHeightCm,
+    };
   }
 
   /// Get all tasks (one-shot).

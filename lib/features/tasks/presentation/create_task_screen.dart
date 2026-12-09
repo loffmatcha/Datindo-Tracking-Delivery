@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:dispatch_tracking/features/tasks/presentation/task_provider.dart';
 import 'package:dispatch_tracking/features/drivers/presentation/driver_provider.dart';
 import 'package:dispatch_tracking/core/constants/app_constants.dart';
+import 'package:dispatch_tracking/core/utils/task_input_rules.dart';
 import 'package:dispatch_tracking/core/utils/vehicle_icons.dart';
 
 /// Create task screen (Admin only).
@@ -46,27 +47,14 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     super.dispose();
   }
 
-  bool get _hasAnyDimension =>
-      _lengthController.text.trim().isNotEmpty ||
-      _widthController.text.trim().isNotEmpty ||
-      _heightController.text.trim().isNotEmpty;
+  bool get _hasAnyDimension => TaskInputRules.hasAnyDimension([
+    _lengthController.text,
+    _widthController.text,
+    _heightController.text,
+  ]);
 
-  double? _parseDimension(String value) {
-    final normalized = value.trim().replaceAll(',', '.');
-    if (normalized.isEmpty) return null;
-    return double.tryParse(normalized);
-  }
-
-  String? _validateDimension(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return _hasAnyDimension ? 'Wajib diisi.' : null;
-    }
-    final parsed = _parseDimension(value);
-    if (parsed == null || !parsed.isFinite || parsed <= 0) {
-      return 'Harus > 0.';
-    }
-    return null;
-  }
+  String? _validateDimension(String? value) =>
+      TaskInputRules.validateDimension(value, anyDimension: _hasAnyDimension);
 
   Future<void> _handleCreate() async {
     if (!_formKey.currentState!.validate()) return;
@@ -86,11 +74,11 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       itemSize: _selectedItemSize!,
       pickupLocation: _pickupController.text.trim(),
       destinationLocation: _destinationController.text.trim(),
-      licensePlate: _licensePlateController.text.trim().toUpperCase(),
+      licensePlate: TaskInputRules.normalizePlate(_licensePlateController.text),
       assignedDriverId: _selectedDriverId,
-      itemLengthCm: _parseDimension(_lengthController.text),
-      itemWidthCm: _parseDimension(_widthController.text),
-      itemHeightCm: _parseDimension(_heightController.text),
+      itemLengthCm: TaskInputRules.parseDimensionCm(_lengthController.text),
+      itemWidthCm: TaskInputRules.parseDimensionCm(_widthController.text),
+      itemHeightCm: TaskInputRules.parseDimensionCm(_heightController.text),
     );
 
     if (mounted) {
@@ -147,9 +135,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   labelText: 'Nama Barang',
                   prefixIcon: Icon(Icons.inventory_2_outlined),
                 ),
-                validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Nama barang wajib diisi.'
-                    : null,
+                validator: TaskInputRules.validateItemName,
               ),
               const SizedBox(height: 16),
 
@@ -257,9 +243,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   labelText: 'Plat Nomor Kendaraan',
                   prefixIcon: Icon(Icons.confirmation_number_outlined),
                 ),
-                validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Plat nomor wajib diisi.'
-                    : null,
+                validator: TaskInputRules.validatePlate,
               ),
               const SizedBox(height: 16),
 

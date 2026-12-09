@@ -241,6 +241,9 @@ class _AdminHomeTab extends StatelessWidget {
                                   ...tp.rejectedTasks.take(3).map((task) {
                                     final dimensions = task.formattedDimensions;
                                     final details = <String>[
+                                      task.displayTaskType,
+                                      if (task.itemSize.isNotEmpty)
+                                        task.itemSize,
                                       task.displayLicensePlate,
                                       if (dimensions != null) dimensions,
                                       if ((task.rejectionReason ?? '')

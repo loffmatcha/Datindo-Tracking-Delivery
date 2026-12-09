@@ -14,7 +14,9 @@
 --   3. Defaults new users to DRIVER.
 --   4. Only honors ADMIN from app_metadata, which public clients cannot set.
 --
--- Apply this AFTER schema.sql / patch_final.sql / patch_task_vehicle_info.sql.
+-- Apply this AFTER schema.sql -> patch_final.sql -> patch_p1_security.sql ->
+-- patch_task_vehicle_info.sql.
+-- Canonical apply order and final state: `supabase/README.md`.
 -- Safe to re-run.
 -- ===========================================================================
 

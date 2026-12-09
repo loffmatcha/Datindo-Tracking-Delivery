@@ -1,8 +1,13 @@
 -- ===========================================================================
 -- Task item details + task-level vehicle plate + Admin driver creation support
 -- ===========================================================================
--- Apply AFTER supabase/schema.sql and supabase/patch_final.sql.
--- This migration is additive and idempotent. It does not drop/rewrite data.
+-- STATUS: APPLIED to the linked remote project `sqfzcotvgcuyfohfepjx`
+-- (confirmed by the Phase 0/1 baseline and read-only PostgREST checks).
+-- This file remains additive and idempotent. It does not drop/rewrite data.
+--
+-- Apply AFTER supabase/schema.sql -> supabase/patch_final.sql ->
+-- supabase/patch_p1_security.sql.
+-- Canonical apply order and final state: `supabase/README.md`.
 --
 -- Remote application:
 --   Verify the linked project is sqfzcotvgcuyfohfepjx, take/confirm a safe
@@ -12,6 +17,7 @@
 -- RPC strategy:
 --   create_task_atomic_v2 is a NEW versioned function. The legacy
 --   create_task_atomic is intentionally left unchanged for older clients.
+--   Do not recreate the columns or the RPC; they already exist.
 -- ===========================================================================
 
 BEGIN;

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:dispatch_tracking/core/constants/enums.dart';
 import 'package:dispatch_tracking/core/errors/result.dart';
@@ -165,13 +166,13 @@ class AuthRepository {
     try {
       final response = await _supabase.functions.invoke(
         'create-driver-account',
-        body: {
-          'email': email.trim(),
-          'password': password,
-          'name': name.trim(),
-          'phone': phone.trim(),
-          'vehicleType': vehicleType,
-        },
+        body: buildDriverAccountPayload(
+          email: email,
+          password: password,
+          name: name,
+          phone: phone,
+          vehicleType: vehicleType,
+        ),
       );
 
       final data = response.data;
@@ -187,6 +188,28 @@ class AuthRepository {
         'Gagal membuat akun driver. Periksa koneksi internet.',
       );
     }
+  }
+
+  /// Exact request body for the Admin-only `create-driver-account` function.
+  ///
+  /// A plate is deliberately absent: task plates live on `tasks.license_plate`
+  /// and the driver profile column is legacy-only, so new accounts never write
+  /// it.
+  @visibleForTesting
+  static Map<String, dynamic> buildDriverAccountPayload({
+    required String email,
+    required String password,
+    required String name,
+    required String phone,
+    required String vehicleType,
+  }) {
+    return {
+      'email': email.trim(),
+      'password': password,
+      'name': name.trim(),
+      'phone': phone.trim(),
+      'vehicleType': vehicleType,
+    };
   }
 
   String _mapDriverCreationError(FunctionException error) {
