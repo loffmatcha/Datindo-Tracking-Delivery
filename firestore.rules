@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ──────────────────────────────────────────────
+    // Helper functions
+    // ──────────────────────────────────────────────
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN';
+    }
+
+    function isDriver() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'DRIVER';
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidStatusTransition(oldStatus, newStatus) {
+      return (oldStatus == newStatus) ||
+             (oldStatus == 'PENDING' && newStatus == 'ACCEPTED') ||
+             (oldStatus == 'ACCEPTED' && newStatus == 'ON_THE_WAY') ||
+             (oldStatus == 'ON_THE_WAY' && newStatus == 'PICKED_UP') ||
+             (oldStatus == 'PICKED_UP' && newStatus == 'COMPLETED');
+    }
+
+    // ──────────────────────────────────────────────
+    // Users collection
+    // ──────────────────────────────────────────────
+    match /users/{userId} {
+      // Users can read their own profile; Admin can read all
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Only Admin can create/update users
+      allow create: if isAdmin() || isOwner(userId);
+      allow update: if isAdmin() || (isOwner(userId) && !('role' in request.resource.data && request.resource.data.role != resource.data.role));
+
+      // Only Admin can delete users
+      allow delete: if isAdmin();
+    }
+
+    // ──────────────────────────────────────────────
+    // Drivers collection
+    // ──────────────────────────────────────────────
+    match /drivers/{driverId} {
+      // Admin can read all drivers; Driver can read own profile
+      allow read: if isAdmin() || isOwner(driverId);
+
+      // Admin can CRUD driver profiles
+      allow create, update: if isAdmin() || (isOwner(driverId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id']));
+      allow delete: if isAdmin();
+    }
+
+    // ──────────────────────────────────────────────
+    // Tasks collection
+    // ──────────────────────────────────────────────
+    match /tasks/{taskId} {
+      // Admin can read all tasks
+      // Driver can only read tasks assigned to them
+      allow read: if isAdmin() ||
+        (isDriver() && resource.data.assignedDriverId == request.auth.uid);
+
+      // Only Admin can create tasks
+      allow create: if isAdmin();
+
+      // Driver can only update tasks assigned to them with restrictions
+      allow update: if isAdmin() ||
+        (isDriver() &&
+          resource.data.assignedDriverId == request.auth.uid &&
+          // Driver cannot change core data
+          request.resource.data.adminId == resource.data.adminId &&
+          request.resource.data.assignedDriverId == resource.data.assignedDriverId &&
+          request.resource.data.taskType == resource.data.taskType &&
+          request.resource.data.pickupLocation == resource.data.pickupLocation &&
+          request.resource.data.destinationLocation == resource.data.destinationLocation &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          // Ensure valid state machine transitions
+          isValidStatusTransition(resource.data.status, request.resource.data.status));
+
+      // Only Admin can delete tasks
+      allow delete: if isAdmin();
+    }
+
+    // ──────────────────────────────────────────────
+    // Task History collection
+    // ──────────────────────────────────────────────
+    match /taskHistory/{historyId} {
+      // Admin can read all history
+      allow read: if isAdmin() ||
+        (isDriver() && resource.data.actorId == request.auth.uid);
+
+      // Authenticated users can create history entries
+      // (server-side validation should verify actor consistency)
+      allow create: if isAuthenticated() &&
+        request.resource.data.actorId == request.auth.uid;
+
+      // History is append-only — no updates or deletes
+      allow update, delete: if false;
+    }
+
+    // ──────────────────────────────────────────────
+    // FCM Tokens collection
+    // ──────────────────────────────────────────────
+    match /fcmTokens/{userId} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow write: if isOwner(userId);
+      allow delete: if isOwner(userId);
+    }
+  }
+}

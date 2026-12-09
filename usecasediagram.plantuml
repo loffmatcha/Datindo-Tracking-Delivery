@@ -1,0 +1,37 @@
+@startuml
+left to right direction
+
+actor "Admin" as admin
+actor "Driver" as driver
+
+package "Aplikasi Dispatch & Tracking (Flutter)" {
+
+  usecase "Login Aplikasi" as UC1
+  usecase "Kelola Data Driver & Kendaraan" as UC2
+  usecase "Buat Tugas (Custom/Rutin)" as UC3
+  usecase "Pantau Map (Live Tracking)" as UC4
+  usecase "Approve/Reject Pergantian Driver" as UC5
+  usecase "Lihat Seluruh Riwayat Tugas" as UC6
+
+  usecase "Terima Tugas Baru" as UC7
+  usecase "Tolak Tugas & Sarankan Pengganti" as UC8
+  usecase "Update Status (Pickup s/d Selesai)" as UC9
+  usecase "Broadcast Lokasi (Background)" as UC10
+  usecase "Lihat Riwayat Tugas Pribadi" as UC11
+}
+
+admin --> UC1
+admin --> UC2
+admin --> UC3
+admin --> UC4
+admin --> UC5
+admin --> UC6
+
+driver --> UC1
+driver --> UC7
+driver --> UC8
+driver --> UC9
+driver --> UC10
+driver --> UC11
+
+@enduml

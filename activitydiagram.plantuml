@@ -1,0 +1,69 @@
+@startuml
+
+|Admin|
+start
+
+:Buat Tugas & Detail Barang;
+:Assign Tugas ke Driver A;
+
+|Sistem (Supabase)|
+:Simpan Data Tugas;
+:Kirim Push Notification ke Driver A;
+
+|Driver (Penerima Awal)|
+:Buka Detail Tugas;
+
+if (Pilih Tindakan?) then (Terima)
+
+  :Klik "Terima Tugas";
+  :Update Status (Pickup, Perjalanan, Selesai);
+
+  |Sistem (Supabase)|
+  :Simpan Log Riwayat;
+
+  stop
+
+else (Tolak)
+
+  |Driver (Penerima Awal)|
+  :Isi Alasan Penolakan;
+  :Pilih Saran Driver Pengganti;
+  :Kirim Form Penolakan;
+
+  |Sistem (Supabase)|
+  :Simpan Alasan Penolakan;
+  :Simpan Saran Driver Pengganti;
+  :Kirim Alert ke Admin;
+
+  |Admin|
+  :Review Alasan & Saran Pengganti;
+
+  if (Keputusan Admin?) then (Approve Saran)
+
+    :Klik "Setujui Pengganti";
+
+    |Sistem (Supabase)|
+    :Assign Otomatis ke Driver Pengganti;
+    :Kirim Notifikasi ke Driver Pengganti;
+
+    note right
+      Kembali ke proses
+      penerimaan oleh driver baru
+    end note
+
+    detach
+
+  else (Reject Saran)
+
+    |Admin|
+    :Assign Ulang ke Driver Lain Manual;
+
+    |Sistem (Supabase)|
+    :Kirim Notifikasi ke Driver Manual;
+
+    detach
+
+  endif
+endif
+
+@enduml

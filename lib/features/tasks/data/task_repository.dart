@@ -1,0 +1,452 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:dispatch_tracking/core/constants/enums.dart';
+import 'package:dispatch_tracking/core/errors/result.dart';
+import 'package:dispatch_tracking/features/tasks/domain/task_model.dart';
+
+/// Repository for task operations (Supabase).
+///
+/// ARCHITECTURE — read this before changing a mutation:
+///
+///   USER ACTION
+///     → upload evidence to Storage (only when the transition needs it)
+///     → ONE server-side atomic RPC (validate + UPDATE + INSERT history + COMMIT)
+///     → return the COMMITTED row → UI shows success
+///
+/// Notifications (FCM) and Realtime are SIDE EFFECTS driven by database
+/// triggers. They are never awaited here and their failure never turns a
+/// committed mutation into a reported error.
+///
+/// Every mutation returns `Result<Task>` carrying the row the server actually
+/// committed, so the UI never has to wait for — or trust — a Realtime echo to
+/// learn what happened.
+class TaskRepository {
+  final SupabaseClient _supabase;
+
+  TaskRepository({SupabaseClient? supabase})
+    : _supabase = supabase ?? Supabase.instance.client;
+
+  /// Private bucket. Objects are addressed as `{task_id}/{evidence_type}.{ext}`.
+  static const String evidenceBucket = 'task_evidence';
+
+  /// Signed URLs are short-lived; the bucket is never public.
+  static const int evidenceUrlTtlSeconds = 3600;
+
+  // ──────────────────────────────────────────────────────────────────
+  // Task CRUD
+  // ──────────────────────────────────────────────────────────────────
+
+  /// Create a new task, its TASK_CREATED history and (optionally) its
+  /// ASSIGNED history in a single transaction.
+  Future<Result<Task>> createTask({
+    required String taskType,
+    required String itemName,
+    required String vehicleRequired,
+    required String itemSize,
+    required String pickupLocation,
+    required String destinationLocation,
+    required String licensePlate,
+    String? assignedDriverId,
+    double? itemLengthCm,
+    double? itemWidthCm,
+    double? itemHeightCm,
+  }) async {
+    try {
+      final row = await _supabase.rpc(
+        'create_task_atomic_v2',
+        params: {
+          'p_task_type': taskType,
+          'p_item_name': itemName,
+          'p_vehicle_required': vehicleRequired,
+          'p_item_size': itemSize,
+          'p_pickup_location': pickupLocation,
+          'p_destination_location': destinationLocation,
+          'p_license_plate': licensePlate,
+          'p_assigned_driver_id': assignedDriverId,
+          'p_item_length_cm': itemLengthCm,
+          'p_item_width_cm': itemWidthCm,
+          'p_item_height_cm': itemHeightCm,
+        },
+      );
+      return Result.success(Task.fromJson(_asRow(row)));
+    } catch (e) {
+      return Result.failure(_mapError(e, fallback: 'Gagal membuat tugas.'));
+    }
+  }
+
+  /// Get all tasks (one-shot).
+  Future<Result<List<Task>>> getAllTasks() async {
+    try {
+      final response = await _supabase
+          .from('tasks')
+          .select()
+          .order('created_at', ascending: false);
+      return Result.success(
+        response.map((item) => Task.fromJson(item)).toList(),
+      );
+    } catch (e) {
+      _log('getAllTasks', e);
+      return Result.failure('Gagal memuat daftar tugas.');
+    }
+  }
+
+  /// Get all tasks (for Admin).
+  Stream<List<Task>> getAllTasksStream() {
+    return _supabase
+        .from('tasks')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false)
+        .map((list) => list.map((item) => Task.fromJson(item)).toList());
+  }
+
+  /// Get tasks assigned to a specific driver (one-shot).
+  Future<Result<List<Task>>> getDriverTasks(String driverId) async {
+    try {
+      final response = await _supabase
+          .from('tasks')
+          .select()
+          .eq('assigned_driver_id', driverId)
+          .order('created_at', ascending: false);
+      return Result.success(
+        response.map((item) => Task.fromJson(item)).toList(),
+      );
+    } catch (e) {
+      _log('getDriverTasks', e);
+      return Result.failure('Gagal memuat daftar tugas.');
+    }
+  }
+
+  /// Get tasks assigned to a specific driver.
+  Stream<List<Task>> getDriverTasksStream(String driverId) {
+    return _supabase
+        .from('tasks')
+        .stream(primaryKey: ['id'])
+        .eq('assigned_driver_id', driverId)
+        .order('created_at', ascending: false)
+        .map((list) => list.map((item) => Task.fromJson(item)).toList());
+  }
+
+  /// Get a single task.
+  Future<Result<Task>> getTask(String taskId) async {
+    try {
+      final response = await _supabase
+          .from('tasks')
+          .select(
+            '*, admin:admin_id(name), '
+            'assigned_driver:assigned_driver_id(users(name)), '
+            'suggested_driver:suggested_driver_id(users(name))',
+          )
+          .eq('id', taskId)
+          .maybeSingle();
+      if (response == null) {
+        return Result.failure('Tugas tidak ditemukan.');
+      }
+      return Result.success(Task.fromJson(response));
+    } catch (e) {
+      _log('getTask', e);
+      return Result.failure('Gagal memuat tugas.');
+    }
+  }
+
+  /// Stream a single task for realtime updates.
+  ///
+  /// This is a LISTENER only. It must never be the source of truth for whether
+  /// a mutation succeeded — the RPC response is.
+  Stream<Task?> getTaskStream(String taskId) {
+    return _supabase
+        .from('tasks')
+        .stream(primaryKey: ['id'])
+        .eq('id', taskId)
+        .map((list) => list.isEmpty ? null : Task.fromJson(list.first));
+  }
+
+  // ──────────────────────────────────────────────────────────────────
+  // Evidence (Supabase Storage — private bucket)
+  // ──────────────────────────────────────────────────────────────────
+
+  /// Upload a photo and return its **storage path** (not a URL — the bucket is
+  /// private, so a URL has to be signed on demand).
+  ///
+  /// The path is deterministic per (task, kind), so a retry overwrites the
+  /// previous object instead of leaving orphans behind. Storage RLS only lets
+  /// a driver write under a folder named after a task they are assigned to.
+  Future<Result<String>> uploadEvidence({
+    required XFile photo,
+    required String taskId,
+    required EvidenceType type,
+  }) async {
+    try {
+      final objectPath = buildEvidencePath(taskId, type, photo.path);
+      final bytes = await photo.readAsBytes();
+
+      await _supabase.storage
+          .from(evidenceBucket)
+          .uploadBinary(
+            objectPath,
+            bytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+
+      return Result.success(objectPath);
+    } on StorageException catch (e) {
+      _log('uploadEvidence(storage)', e);
+      return Result.failure(
+        'Gagal mengunggah foto bukti. Periksa koneksi dan coba lagi.',
+      );
+    } catch (e) {
+      _log('uploadEvidence', e);
+      return Result.failure('Gagal mengunggah foto bukti.');
+    }
+  }
+
+  /// Builds the canonical object path `{task_id}/{evidence_type}.{ext}`.
+  ///
+  /// Storage RLS parses the leading folder as a task id, so the path shape is
+  /// part of the security model — not a cosmetic choice. Anything that is not
+  /// a plain 1-4 character alphanumeric extension is replaced with `jpg`, which
+  /// also stops a crafted filename from smuggling separators into the path.
+  @visibleForTesting
+  static String buildEvidencePath(
+    String taskId,
+    EvidenceType type,
+    String sourcePath,
+  ) {
+    final fileName = sourcePath.split(RegExp(r'[/\\]')).last;
+    final dot = fileName.lastIndexOf('.');
+    var ext = dot > 0 ? fileName.substring(dot + 1).toLowerCase() : '';
+    if (!RegExp(r'^[a-z0-9]{1,4}$').hasMatch(ext)) {
+      ext = 'jpg';
+    }
+    return '$taskId/${type.storageStem}.$ext';
+  }
+
+  /// Exchange a stored evidence path for a short-lived signed URL.
+  /// Returns null when the object is missing or the caller is not allowed
+  /// to read it (RLS denies).
+  Future<String?> getEvidenceSignedUrl(String storagePath) async {
+    if (storagePath.isEmpty) return null;
+    // Already a full URL (legacy rows) — nothing to sign.
+    if (storagePath.startsWith('http')) return storagePath;
+    try {
+      return await _supabase.storage
+          .from(evidenceBucket)
+          .createSignedUrl(storagePath, evidenceUrlTtlSeconds);
+    } catch (e) {
+      _log('getEvidenceSignedUrl', e);
+      return null;
+    }
+  }
+
+  // ──────────────────────────────────────────────────────────────────
+  // Mutations — all atomic, all server-validated
+  // ──────────────────────────────────────────────────────────────────
+
+  /// Driver accepts an assigned task. PENDING → ACCEPTED.
+  Future<Result<Task>> acceptTask({required String taskId}) {
+    return _transition(taskId: taskId, newStatus: TaskStatus.ACCEPTED);
+  }
+
+  /// Driver rejects a task (PENDING only) with a mandatory reason.
+  Future<Result<Task>> rejectTask({
+    required String taskId,
+    required String reason,
+    String? suggestedDriverId,
+  }) async {
+    try {
+      final row = await _supabase.rpc(
+        'reject_task_atomic',
+        params: {
+          'p_task_id': taskId,
+          'p_reason': reason,
+          'p_suggested_driver_id': suggestedDriverId,
+        },
+      );
+      return Result.success(Task.fromJson(_asRow(row)));
+    } catch (e) {
+      return Result.failure(_mapError(e, fallback: 'Gagal menolak tugas.'));
+    }
+  }
+
+  /// Admin assigns or reassigns a driver. Admin-only, enforced server-side.
+  Future<Result<Task>> assignTask({
+    required String taskId,
+    required String newDriverId,
+  }) async {
+    try {
+      final row = await _supabase.rpc(
+        'assign_task_atomic',
+        params: {'p_task_id': taskId, 'p_new_driver_id': newDriverId},
+      );
+      return Result.success(Task.fromJson(_asRow(row)));
+    } catch (e) {
+      return Result.failure(_mapError(e, fallback: 'Gagal mengalihkan tugas.'));
+    }
+  }
+
+  /// Advance a task to [newStatus].
+  ///
+  /// PICKED_UP and COMPLETED require a photo. The photo is uploaded BEFORE the
+  /// status RPC, and a failed upload aborts the whole operation — the status
+  /// can never advance without evidence. The server re-checks the same rule,
+  /// so a client that skips this gate still cannot commit the transition.
+  Future<Result<Task>> updateTaskStatus({
+    required String taskId,
+    required TaskStatus newStatus,
+    XFile? evidence,
+  }) async {
+    final requiredEvidence = EvidenceType.requiredForStatus(newStatus);
+
+    // Fail fast, before touching the network or the database.
+    if (requiredEvidence != null && evidence == null) {
+      return Result.failure(
+        'Foto ${requiredEvidence.displayName.toLowerCase()} wajib diunggah '
+        'sebelum status dapat diubah ke ${newStatus.displayName}.',
+      );
+    }
+
+    String? evidencePath;
+    if (requiredEvidence != null && evidence != null) {
+      final upload = await uploadEvidence(
+        photo: evidence,
+        taskId: taskId,
+        type: requiredEvidence,
+      );
+      if (upload.isFailure) {
+        // Evidence upload failed → the status transition must NOT happen.
+        return Result.failure(upload.error!);
+      }
+      evidencePath = upload.data;
+    }
+
+    return _transition(
+      taskId: taskId,
+      newStatus: newStatus,
+      evidenceType: requiredEvidence,
+      evidencePath: evidencePath,
+    );
+  }
+
+  /// Single atomic RPC call. Validation, UPDATE and history INSERT all happen
+  /// inside one server-side transaction; the returned row is post-COMMIT.
+  Future<Result<Task>> _transition({
+    required String taskId,
+    required TaskStatus newStatus,
+    EvidenceType? evidenceType,
+    String? evidencePath,
+  }) async {
+    try {
+      final row = await _supabase.rpc(
+        'update_task_status_atomic',
+        params: {
+          'p_task_id': taskId,
+          'p_new_status': newStatus.name,
+          'p_evidence_type': evidenceType?.name,
+          'p_file_path': evidencePath,
+          'p_reason': null,
+        },
+      );
+      // The caller's driver id is deliberately NOT a parameter: the server
+      // derives the actor from the JWT, so it cannot be spoofed.
+      return Result.success(Task.fromJson(_asRow(row)));
+    } catch (e) {
+      return Result.failure(
+        _mapError(e, fallback: 'Gagal memperbarui status tugas.'),
+      );
+    }
+  }
+
+  /// Pending tasks that carry a rejection reason (one-shot).
+  Future<Result<List<Task>>> getTasksWithRejection() async {
+    try {
+      final response = await _supabase
+          .from('tasks')
+          .select()
+          .eq('status', TaskStatus.PENDING.name);
+      return Result.success(
+        response
+            .map((item) => Task.fromJson(item))
+            .where((task) => task.hasRejection)
+            .toList(),
+      );
+    } catch (e) {
+      _log('getTasksWithRejection', e);
+      return Result.failure('Gagal memuat daftar tugas.');
+    }
+  }
+
+  /// Pending tasks that carry a rejection reason (Admin dashboard).
+  Stream<List<Task>> getTasksWithRejectionStream() {
+    return _supabase
+        .from('tasks')
+        .stream(primaryKey: ['id'])
+        .eq('status', TaskStatus.PENDING.name)
+        .map(
+          (list) => list
+              .map((item) => Task.fromJson(item))
+              .where((task) => task.hasRejection)
+              .toList(),
+        );
+  }
+
+  // ──────────────────────────────────────────────────────────────────
+  // Internals
+  // ──────────────────────────────────────────────────────────────────
+
+  /// A scalar-composite RPC returns one JSON object; tolerate list-wrapped
+  /// shapes too so a PostgREST version difference cannot break the client.
+  static Map<String, dynamic> _asRow(dynamic response) {
+    if (response is Map<String, dynamic>) return response;
+    if (response is List && response.isNotEmpty) {
+      return Map<String, dynamic>.from(response.first as Map);
+    }
+    throw const FormatException('RPC returned no task row');
+  }
+
+  /// Translates the server's machine-readable error codes into user-facing
+  /// Indonesian. The RPCs raise bare codes (`EVIDENCE_REQUIRED_PICKUP`) so the
+  /// mapping stays stable even if the message text is changed.
+  static String _mapError(Object error, {required String fallback}) {
+    if (error is PostgrestException) {
+      final message = '${error.message} ${error.details ?? ''}';
+      const known = <String, String>{
+        'UNAUTHENTICATED': 'Sesi Anda telah berakhir. Silakan login kembali.',
+        'AUTH_REQUIRED': 'Sesi Anda telah berakhir. Silakan login kembali.',
+        'TASK_NOT_FOUND': 'Tugas tidak ditemukan.',
+        'NOT_ASSIGNED_DRIVER': 'Anda tidak ditugaskan untuk tugas ini.',
+        'ADMIN_ONLY': 'Hanya admin yang dapat melakukan aksi ini.',
+        'ITEM_NAME_REQUIRED': 'Nama barang wajib diisi.',
+        'LICENSE_PLATE_REQUIRED': 'Nomor polisi kendaraan wajib diisi.',
+        'DIMENSIONS_INCOMPLETE':
+            'Panjang, lebar, dan tinggi barang harus diisi semua.',
+        'DIMENSIONS_INVALID': 'Ukuran barang harus berupa angka lebih dari 0.',
+        'ILLEGAL_TRANSITION': 'Transisi status tidak diizinkan.',
+        'EVIDENCE_REQUIRED_PICKUP': 'Foto bukti pengambilan wajib diunggah.',
+        'EVIDENCE_REQUIRED_DELIVERY': 'Foto bukti pengiriman wajib diunggah.',
+        'TASK_ALREADY_COMPLETED': 'Tugas sudah selesai.',
+        'CANNOT_REJECT_AFTER_ACCEPTING':
+            'Tugas hanya dapat ditolak sebelum diterima.',
+        'CANNOT_SUGGEST_SELF':
+            'Tidak dapat menyarankan diri sendiri sebagai pengganti.',
+        'REJECTION_REASON_REQUIRED': 'Alasan penolakan wajib diisi.',
+        'DRIVER_NOT_FOUND': 'Driver tidak ditemukan.',
+        'DRIVER_REQUIRED': 'Driver wajib dipilih.',
+      };
+      for (final entry in known.entries) {
+        if (message.contains(entry.key)) return entry.value;
+      }
+      if (message.contains('Illegal transition')) {
+        return 'Transisi status tidak diizinkan.';
+      }
+      return fallback;
+    }
+    return fallback;
+  }
+
+  /// Realtime/notification problems are logged, never surfaced as a mutation
+  /// failure. `print` is intentional here: this app has no logging framework.
+  static void _log(String scope, Object error) {
+    // ignore: avoid_print
+    print('TaskRepository.$scope error: $error');
+  }
+}

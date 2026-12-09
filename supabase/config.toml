@@ -1,0 +1,24 @@
+# ============================================================================
+# Supabase CLI project config — required for `supabase functions deploy`
+# ============================================================================
+# The database trigger dispatches through pg_net with
+#   Authorization: Bearer <vault fcm_webhook_secret>
+# That value is a plain random string, NOT a Supabase JWT. The Edge Function
+# gateway rejects any non-JWT bearer with 401 UNAUTHORIZED_INVALID_JWT_FORMAT
+# BEFORE the function code runs (verified live 2026-10-07), so JWT verification
+# must be off for this one function. It authenticates the caller itself, by
+# comparing the bearer against the WEBHOOK_SECRET secret in constant time.
+#
+# Do NOT flip this back on without also changing notify_fcm_webhook() to mint a
+# real JWT — the webhook would go back to failing at the gateway.
+# ============================================================================
+
+project_id = "sqfzcotvgcuyfohfepjx"
+
+[functions.send-fcm-notification]
+verify_jwt = false
+
+# Invoked by the Flutter client with the user's own JWT; default verification
+# (on) is correct here.
+[functions.create-driver-account]
+verify_jwt = true

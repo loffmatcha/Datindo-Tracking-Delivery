@@ -1,0 +1,104 @@
+@startuml
+
+autonumber
+
+actor "Admin" as admin
+
+participant "App Admin\n(Flutter)" as appAdmin
+
+participant "Supabase Auth" as auth
+database "Supabase PostgreSQL" as db
+participant "Supabase Edge Functions" as edge
+participant "Supabase Realtime" as realtime
+participant "FCM Server" as fcm
+
+participant "App Driver 1\n(Flutter)" as appD1
+participant "App Driver 2\n(Flutter)" as appD2
+
+
+== Login ==
+
+admin -> appAdmin : Login
+appAdmin -> auth : Authenticate Admin
+auth --> appAdmin : Auth Session
+
+
+== Create & Assign Task ==
+
+admin -> appAdmin : Input Nama Barang, Jenis Tugas,\nDimensi (opsional), Plat Nomor,\nLokasi & Assign ke Driver 1
+
+appAdmin -> db : create_task_atomic_v2\nStatus: PENDING + History
+
+db --> appAdmin : Task Created
+
+edge -> fcm : Trigger Notifikasi
+fcm -> appD1 : Push Notification Tugas Baru
+
+
+== Driver 1 Menolak ==
+
+appD1 -> db : Driver 1 Tolak Tugas\nAlasan & Saran Driver 2
+
+db -> edge : Trigger proses penolakan
+
+edge -> fcm : Kirim Alert Penolakan
+fcm -> appAdmin : Push Notification\nTugas Ditolak Driver 1
+
+appAdmin -> db : Ambil Alasan & Saran Pengganti
+
+appAdmin -> admin : Tampilkan Alasan & Saran\nDriver 2
+
+admin -> appAdmin : Klik "Approve Saran"
+
+
+== Reassign ke Driver 2 ==
+
+appAdmin -> db : Update Task\nassignedDriverId = Driver 2\nstatus = PENDING
+
+db -> edge : Trigger Notifikasi Driver 2
+
+edge -> fcm : Push Notification
+fcm -> appD2 : Push Notification Tugas Baru
+
+
+== Driver 2 Menerima ==
+
+appD2 -> db : Driver 2 Klik "Terima Tugas"
+
+db -> db : Update Status\nACCEPTED
+
+db --> appAdmin : Realtime Task Update
+
+
+== Live Tracking ==
+
+note over appD2,realtime
+  Proses Live Tracking
+  berjalan di background
+end note
+
+loop Setiap 10 Detik
+
+    appD2 -> db : Update Koordinat\nLat, Lng
+    db -> realtime : Broadcast perubahan lokasi
+    realtime -> appAdmin : Realtime Location Update
+
+end
+
+
+== Update Status ==
+
+appD2 -> db : Update Status\nON_THE_WAY
+db -> realtime : Broadcast perubahan status
+realtime -> appAdmin : Update Status
+
+appD2 -> db : Update Status\nPICKED_UP
+db -> realtime : Broadcast perubahan status
+realtime -> appAdmin : Update Status
+
+appD2 -> db : Update Status\nCOMPLETED
+
+db -> realtime : Broadcast perubahan status
+realtime -> appAdmin : Update Status
+
+@enduml
