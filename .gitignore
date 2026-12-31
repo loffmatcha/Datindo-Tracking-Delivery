@@ -113,6 +113,7 @@ node_modules/
 # Markdown files
 *.md
 *.markdown
+*.plantuml
 
 #paksa readme.md
 !README.md
