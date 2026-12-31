@@ -32,12 +32,12 @@ class TaskInputRules {
 
   static String? validateDimension(String? raw, {required bool anyDimension}) {
     if (raw == null || raw.trim().isEmpty) {
-      return anyDimension ? 'Wajib diisi.' : null;
+      return anyDimension ? 'Isi juga ukuran ini, atau kosongkan ketiganya.' : null;
     }
 
     final parsed = parseDimensionCm(raw);
     if (parsed == null || !parsed.isFinite || parsed <= 0) {
-      return 'Harus > 0.';
+      return 'Isi angka lebih dari 0.';
     }
     return null;
   }

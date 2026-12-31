@@ -52,15 +52,17 @@ class DefaultFirebaseOptions {
     messagingSenderId: '756860203892',
     projectId: 'dispatchntracking',
     authDomain: 'dispatchntracking.firebaseapp.com',
+    databaseURL: 'https://dispatchntracking-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'dispatchntracking.firebasestorage.app',
     measurementId: 'G-XLL13Q73DD',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDiraQsEEOUZEepA7q_KO9Hrekuf3EYt-M',
-    appId: '1:756860203892:android:a72351adf938a2f73f7221',
+    appId: '1:756860203892:android:c7fbd39381511af33f7221',
     messagingSenderId: '756860203892',
     projectId: 'dispatchntracking',
+    databaseURL: 'https://dispatchntracking-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'dispatchntracking.firebasestorage.app',
   );
   static const FirebaseOptions ios = FirebaseOptions(
@@ -68,7 +70,9 @@ class DefaultFirebaseOptions {
     appId: '1:756860203892:ios:ae32ced0fa2d19de3f7221',
     messagingSenderId: '756860203892',
     projectId: 'dispatchntracking',
+    databaseURL: 'https://dispatchntracking-default-rtdb.asia-southeast1.firebasedatabase.app',
     storageBucket: 'dispatchntracking.firebasestorage.app',
+    iosClientId: '756860203892-2u4j1904528limtg9eskdq36h4fee98i.apps.googleusercontent.com',
     iosBundleId: 'com.bening.dispatch.dispatchTracking',
   );
 }

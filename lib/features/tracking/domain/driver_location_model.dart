@@ -1,3 +1,5 @@
+import 'package:dispatch_tracking/core/utils/app_time.dart';
+
 /// Driver location model for Supabase (Locations table).
 class DriverLocation {
   final double latitude;
@@ -14,7 +16,9 @@ class DriverLocation {
     return DriverLocation(
       latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
       longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
-      updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'])
+          : DateTime.now(),
     );
   }
 
@@ -22,7 +26,7 @@ class DriverLocation {
     return {
       'latitude': latitude,
       'longitude': longitude,
-      'updated_at': updatedAt.toIso8601String(),
+      'updated_at': AppTime.toUtcIso(updatedAt),
     };
   }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'package:dispatch_tracking/features/auth/data/auth_repository.dart';
 import 'package:dispatch_tracking/features/auth/domain/user_model.dart';
@@ -9,6 +10,10 @@ class AuthProvider extends ChangeNotifier {
   final AuthRepository _authRepository;
   final NotificationService _notificationService;
 
+  /// Push masuk saat app terbuka -> dipakai layar untuk refresh data seketika.
+  Stream<RemoteMessage> get foregroundPush =>
+      _notificationService.onForegroundMessage;
+
   AppUser? _currentUser;
   bool _isLoading = false;
   String? _error;
@@ -16,8 +21,8 @@ class AuthProvider extends ChangeNotifier {
   AuthProvider({
     required AuthRepository authRepository,
     required NotificationService notificationService,
-  })  : _authRepository = authRepository,
-        _notificationService = notificationService;
+  }) : _authRepository = authRepository,
+       _notificationService = notificationService;
 
   AppUser? get currentUser => _currentUser;
   bool get isLoading => _isLoading;
@@ -71,14 +76,19 @@ class AuthProvider extends ChangeNotifier {
 
   /// Sign out.
   Future<void> signOut() async {
+    // Clear the identity BEFORE the first notification. The auth-driven
+    // tracking listener reconciles the GPS publisher on every notify, so if
+    // the driver were still current here it would restart tracking mid-logout.
+    // With the user cleared first, the reconciler only ever sees "signed out".
+    final user = _currentUser;
+    _currentUser = null;
     _setLoading(true);
 
-    if (_currentUser != null) {
-      await _notificationService.removeToken(_currentUser!.id);
+    if (user != null) {
+      await _notificationService.removeToken(user.id);
     }
 
     await _authRepository.signOut();
-    _currentUser = null;
     _error = null;
     _setLoading(false);
   }

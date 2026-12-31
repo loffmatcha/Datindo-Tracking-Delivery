@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:dispatch_tracking/core/utils/app_time.dart';
 import 'package:dispatch_tracking/features/tracking/domain/driver_location_model.dart';
 
 /// Repository for realtime driver location tracking (Supabase).
@@ -7,7 +9,7 @@ class TrackingRepository {
   final SupabaseClient _supabase;
 
   TrackingRepository({SupabaseClient? supabase})
-      : _supabase = supabase ?? Supabase.instance.client;
+    : _supabase = supabase ?? Supabase.instance.client;
 
   /// Update driver's live location.
   Future<void> updateLocation({
@@ -20,7 +22,7 @@ class TrackingRepository {
         'driver_id': driverId,
         'latitude': latitude,
         'longitude': longitude,
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': AppTime.nowUtcIso(),
       });
     } catch (_) {}
   }
@@ -38,7 +40,11 @@ class TrackingRepository {
   /// Get a specific driver's location (one-shot).
   Future<DriverLocation?> getDriverLocation(String driverId) async {
     try {
-      final response = await _supabase.from('locations').select().eq('driver_id', driverId).maybeSingle();
+      final response = await _supabase
+          .from('locations')
+          .select()
+          .eq('driver_id', driverId)
+          .maybeSingle();
       if (response == null) return null;
       return DriverLocation.fromJson(response);
     } catch (_) {
@@ -53,9 +59,9 @@ class TrackingRepository {
         .stream(primaryKey: ['driver_id'])
         .eq('driver_id', driverId)
         .map((list) {
-      if (list.isEmpty) return null;
-      return DriverLocation.fromJson(list.first);
-    });
+          if (list.isEmpty) return null;
+          return DriverLocation.fromJson(list.first);
+        });
   }
 
   /// Get all live locations (one-shot).
@@ -74,10 +80,9 @@ class TrackingRepository {
 
   /// Listen to all live locations (for Admin map).
   Stream<Map<String, DriverLocation>> getAllLocationsStream() {
-    return _supabase
-        .from('locations')
-        .stream(primaryKey: ['driver_id'])
-        .map((list) {
+    return _supabase.from('locations').stream(primaryKey: ['driver_id']).map((
+      list,
+    ) {
       final result = <String, DriverLocation>{};
       for (final item in list) {
         // Assume if it's in the table, they are tracking. (stale ones might need to be filtered)

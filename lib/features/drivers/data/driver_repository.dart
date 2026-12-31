@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:dispatch_tracking/core/errors/result.dart';
+import 'package:dispatch_tracking/core/utils/app_time.dart';
 import 'package:dispatch_tracking/features/drivers/domain/driver_model.dart';
 
 /// Repository for driver CRUD operations (Supabase).
@@ -27,7 +28,7 @@ class DriverRepository {
         return response.map((doc) => Driver.fromJson(doc)).toList();
       } catch (e) {
         print('Error in getDriversStream: \$e');
-        return [];
+        rethrow; // jangan ganti data dengan daftar kosong; provider akan resubscribe
       }
     });
   }
@@ -83,14 +84,14 @@ class DriverRepository {
           .update({
             'vehicle_type': driver.vehicleType,
             'is_online': driver.isOnline,
-            'updated_at': DateTime.now().toIso8601String(),
+            'updated_at': AppTime.nowUtcIso(),
           })
           .eq('id', driver.id);
 
       // Update name and phone in users table if provided
       if (driver.name != null || driver.phone != null) {
         final userUpdates = <String, dynamic>{
-          'updated_at': DateTime.now().toIso8601String(),
+          'updated_at': AppTime.nowUtcIso(),
         };
         if (driver.name != null) userUpdates['name'] = driver.name;
         if (driver.phone != null) userUpdates['phone'] = driver.phone;
@@ -111,10 +112,7 @@ class DriverRepository {
     try {
       await _supabase
           .from('drivers')
-          .update({
-            'is_online': isOnline,
-            'updated_at': DateTime.now().toIso8601String(),
-          })
+          .update({'is_online': isOnline, 'updated_at': AppTime.nowUtcIso()})
           .eq('id', driverId);
       return Result.success(null);
     } catch (e) {

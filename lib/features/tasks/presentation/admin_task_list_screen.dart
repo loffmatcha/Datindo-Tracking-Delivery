@@ -7,17 +7,190 @@ import 'package:dispatch_tracking/features/tasks/presentation/create_task_screen
 import 'package:dispatch_tracking/core/utils/vehicle_icons.dart';
 import 'package:dispatch_tracking/core/utils/widgets.dart';
 import 'package:dispatch_tracking/app/theme/app_theme.dart';
-import 'package:intl/intl.dart';
+import 'package:dispatch_tracking/core/utils/app_time.dart';
 
-/// Admin task list screen — shows all tasks.
-class AdminTaskListScreen extends StatelessWidget {
+/// Admin task list screen. By default it shows only tasks that are waiting or
+/// in progress; finished tasks appear only when a filter asks for them.
+class AdminTaskListScreen extends StatefulWidget {
   const AdminTaskListScreen({super.key});
+
+  /// Lets another screen (the dashboard cards) open this tab with a filter.
+  /// Values: 'PENDING', 'ACTIVE', 'COMPLETED', ... (null = nothing requested).
+  static final ValueNotifier<String?> requestedFilter = ValueNotifier(null);
+
+  @override
+  State<AdminTaskListScreen> createState() => _AdminTaskListScreenState();
+}
+
+class _AdminTaskListScreenState extends State<AdminTaskListScreen> {
+  String _query = '';
+  String _filter = 'OPEN';
+  String _datePreset = 'ALL';
+  DateTimeRange? _customRange;
+
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    AdminTaskListScreen.requestedFilter.addListener(_applyRequestedFilter);
+    _applyRequestedFilter(); // a filter may already be waiting
+  }
+
+  void _applyRequestedFilter() {
+    final f = AdminTaskListScreen.requestedFilter.value;
+    if (f == null || !mounted) return;
+    AdminTaskListScreen.requestedFilter.value = null;
+    setState(() {
+      _filter = f;
+      _query = '';
+      _searchController.clear();
+      _datePreset = 'ALL';
+      _customRange = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    AdminTaskListScreen.requestedFilter.removeListener(_applyRequestedFilter);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  int get _activeFilterCount =>
+      (_filter != 'OPEN' ? 1 : 0) + (_datePreset != 'ALL' ? 1 : 0);
+
+  void _resetFilters() => setState(() {
+    _query = '';
+    _searchController.clear();
+    _filter = 'OPEN';
+    _datePreset = 'ALL';
+    _customRange = null;
+  });
+
+  void _openFilters() {
+    showFilterSheet(
+      context,
+      builder: (ctx, setSheet) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Filter tugas', style: Theme.of(ctx).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          const Text('Status', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final f in _filters)
+                ChoiceChip(
+                  label: Text(f.$2, style: const TextStyle(fontSize: 14)),
+                  selected: _filter == f.$1,
+                  onSelected: (_) {
+                    setState(() => _filter = f.$1);
+                    setSheet(() {});
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Tanggal dibuat',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          DateFilterBar(
+            wrap: true,
+            preset: _datePreset,
+            custom: _customRange,
+            onChanged: (preset, range) {
+              setState(() {
+                _datePreset = preset;
+                _customRange = range;
+              });
+              setSheet(() {});
+            },
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              TextButton(
+                onPressed: () {
+                  _resetFilters();
+                  setSheet(() {});
+                },
+                child: const Text('Atur ulang'),
+              ),
+              const Spacer(),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Tampilkan hasil'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool get _hasFilter =>
+      _query.trim().isNotEmpty || _filter != 'OPEN' || _datePreset != 'ALL';
+
+  static const _filters = <(String, String)>[
+    ('OPEN', 'Menunggu & Berjalan'),
+    ('PENDING', 'Menunggu'),
+    ('ACTIVE', 'Aktif'),
+    ('REJECTED', 'Ditolak'),
+    ('COMPLETED', 'Selesai'),
+    ('ALL', 'Semua (termasuk selesai)'),
+  ];
+
+  bool _matchesFilter(Task t) {
+    switch (_filter) {
+      case 'OPEN':
+        return !t.isCompleted;
+      case 'PENDING':
+        return t.isPending && !t.hasRejection;
+      case 'ACTIVE':
+        return t.isActive;
+      case 'REJECTED':
+        return t.hasRejection && t.isPending;
+      case 'COMPLETED':
+        return t.isCompleted;
+      default:
+        return true;
+    }
+  }
+
+  bool _matchesQuery(Task t, String driverName) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return [
+      t.displayTitle,
+      t.pickupLocation,
+      t.destinationLocation,
+      t.displayLicensePlate,
+      driverName,
+    ].any((v) => v.toLowerCase().contains(q));
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Semua Tugas'),
+        title: Consumer<TaskProvider>(
+          builder: (context, tp, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Tugas'),
+              Text(
+                syncLabel(tp.lastSyncAt),
+                style: TextStyle(fontSize: 13, color: AppTheme.ink.withValues(alpha: 0.75)),
+              ),
+            ],
+          ),
+        ),
         automaticallyImplyLeading: false,
       ),
       body: Consumer<TaskProvider>(
@@ -37,27 +210,94 @@ class AdminTaskListScreen extends StatelessWidget {
             return const EmptyStateWidget(
               icon: Icons.assignment_outlined,
               title: 'Belum ada tugas',
-              subtitle: 'Tekan tombol + untuk membuat tugas baru',
+              subtitle: 'Tekan tombol "Tugas Baru" untuk membuat tugas pertama',
             );
           }
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: taskProvider.tasks.length,
-            itemBuilder: (context, index) {
-              final task = taskProvider.tasks[index];
-              return _TaskCard(task: task);
-            },
+          final visible = taskProvider.tasks.where((t) {
+            final name = driverNameFor(context, t.assignedDriverId);
+            return _matchesFilter(t) &&
+                _matchesQuery(t, name) &&
+                DateFilterBar.inRange(
+                  t.createdAt,
+                  DateFilterBar.rangeFor(_datePreset, _customRange),
+                );
+          }).toList();
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (v) => setState(() => _query = v),
+                        decoration: const InputDecoration(
+                          hintText: 'Cari barang, alamat, driver',
+                          prefixIcon: Icon(Icons.search),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilterButton(
+                      count: _activeFilterCount,
+                      onPressed: _openFilters,
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _filter == 'OPEN'
+                            ? '${visible.length} tugas menunggu & berjalan'
+                            : '${visible.length} dari ${taskProvider.tasks.length} tugas',
+                        style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                      ),
+                    ),
+                    if (_hasFilter)
+                      TextButton.icon(
+                        onPressed: _resetFilters,
+                        icon: const Icon(Icons.filter_alt_off, size: 18),
+                        label: const Text('Hapus filter'),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: visible.isEmpty
+                    ? EmptyStateWidget(
+                        icon: Icons.search_off,
+                        title: _filter == 'OPEN' && !_hasFilter
+                            ? 'Tidak ada tugas menunggu atau berjalan'
+                            : 'Tidak ada tugas yang cocok',
+                        subtitle:
+                            'Tugas selesai bisa dilihat lewat Filter > Selesai',
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: visible.length,
+                        itemBuilder: (context, index) =>
+                            _TaskCard(task: visible[index]),
+                      ),
+              ),
+            ],
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           Navigator.of(
             context,
           ).push(MaterialPageRoute(builder: (_) => const CreateTaskScreen()));
         },
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text('Tugas Baru'),
       ),
     );
   }
@@ -92,7 +332,7 @@ class _TaskCard extends StatelessWidget {
                   Icon(
                     vehicleIconFor(task.vehicleRequired),
                     size: 20,
-                    color: Colors.grey[700],
+                    color: AppTheme.textMuted,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -101,6 +341,8 @@ class _TaskCard extends StatelessWidget {
                       children: [
                         Text(
                           task.displayTitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
@@ -109,7 +351,7 @@ class _TaskCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: Colors.grey[600]),
+                              ?.copyWith(color: AppTheme.textMuted),
                         ),
                       ],
                     ),
@@ -117,10 +359,26 @@ class _TaskCard extends StatelessWidget {
                   StatusBadge(
                     label: task.status.displayName,
                     color: AppTheme.statusColor(task.status.name),
+                    icon: AppTheme.statusIcon(task.status.name),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.person_outline, size: 16, color: Colors.grey),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'Driver: ${driverNameFor(context, task.assignedDriverId)}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
               Row(
                 children: [
                   const Icon(Icons.location_on, size: 16, color: Colors.grey),
@@ -128,8 +386,8 @@ class _TaskCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       '${task.pickupLocation} → ${task.destinationLocation}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                      maxLines: 1,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -175,9 +433,9 @@ class _TaskCard extends StatelessWidget {
                   const Icon(Icons.access_time, size: 16, color: Colors.grey),
                   const SizedBox(width: 4),
                   Text(
-                    DateFormat('dd MMM yyyy, HH:mm').format(task.createdAt),
+                    AppTime.format(task.createdAt, 'dd MMM yyyy, HH:mm'),
                     style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: Colors.grey[600]),
+                        ?.copyWith(color: AppTheme.textMuted),
                   ),
                 ],
               ),
@@ -199,9 +457,9 @@ class _TaskCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Ditolak: ${task.rejectionReason}',
+                          'Ditolak driver: ${task.rejectionReason}',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 14,
                             color: Colors.orange.shade800,
                           ),
                           maxLines: 1,

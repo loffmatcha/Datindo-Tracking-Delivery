@@ -1,3 +1,5 @@
+import 'package:dispatch_tracking/core/utils/app_time.dart';
+
 /// Driver profile model — extends User with vehicle information.
 class Driver {
   final String id;
@@ -58,8 +60,8 @@ class Driver {
       'vehicle_type': vehicleType,
       'license_plate': licensePlate.trim().isEmpty ? null : licensePlate.trim(),
       'is_online': isOnline,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
+      'created_at': AppTime.toUtcIso(createdAt),
+      'updated_at': AppTime.toUtcIso(updatedAt),
     };
   }
 

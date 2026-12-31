@@ -5,9 +5,12 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
 import 'dart:async' as _i4;
+import 'dart:typed_data' as _i9;
 
 import 'package:dispatch_tracking/core/constants/enums.dart' as _i7;
 import 'package:dispatch_tracking/core/errors/result.dart' as _i2;
+import 'package:dispatch_tracking/features/evidence/data/evidence_remote_store.dart'
+    as _i8;
 import 'package:dispatch_tracking/features/tasks/data/task_repository.dart'
     as _i3;
 import 'package:dispatch_tracking/features/tasks/domain/task_model.dart' as _i5;
@@ -56,6 +59,7 @@ class MockTaskRepository extends _i1.Mock implements _i3.TaskRepository {
     double? itemLengthCm,
     double? itemWidthCm,
     double? itemHeightCm,
+    String? notes,
   }) => (super.noSuchMethod(
     Invocation.method(#createTask, [], {
       #taskType: taskType,
@@ -69,6 +73,7 @@ class MockTaskRepository extends _i1.Mock implements _i3.TaskRepository {
       #itemLengthCm: itemLengthCm,
       #itemWidthCm: itemWidthCm,
       #itemHeightCm: itemHeightCm,
+      #notes: notes,
     }),
     returnValue: _i4.Future<_i2.Result<_i5.Task>>.value(
       _FakeResult_0<_i5.Task>(
@@ -85,6 +90,57 @@ class MockTaskRepository extends _i1.Mock implements _i3.TaskRepository {
           #itemLengthCm: itemLengthCm,
           #itemWidthCm: itemWidthCm,
           #itemHeightCm: itemHeightCm,
+          #notes: notes,
+        }),
+      ),
+    ),
+  ) as _i4.Future<_i2.Result<_i5.Task>>);
+
+  @override
+  _i4.Future<_i2.Result<_i5.Task>> updateTaskDetails({
+    required String? taskId,
+    required String? taskType,
+    required String? itemName,
+    required String? vehicleRequired,
+    required String? itemSize,
+    required String? pickupLocation,
+    required String? destinationLocation,
+    required String? licensePlate,
+    double? itemLengthCm,
+    double? itemWidthCm,
+    double? itemHeightCm,
+    String? notes,
+  }) => (super.noSuchMethod(
+    Invocation.method(#updateTaskDetails, [], {
+      #taskId: taskId,
+      #taskType: taskType,
+      #itemName: itemName,
+      #vehicleRequired: vehicleRequired,
+      #itemSize: itemSize,
+      #pickupLocation: pickupLocation,
+      #destinationLocation: destinationLocation,
+      #licensePlate: licensePlate,
+      #itemLengthCm: itemLengthCm,
+      #itemWidthCm: itemWidthCm,
+      #itemHeightCm: itemHeightCm,
+      #notes: notes,
+    }),
+    returnValue: _i4.Future<_i2.Result<_i5.Task>>.value(
+      _FakeResult_0<_i5.Task>(
+        this,
+        Invocation.method(#updateTaskDetails, [], {
+          #taskId: taskId,
+          #taskType: taskType,
+          #itemName: itemName,
+          #vehicleRequired: vehicleRequired,
+          #itemSize: itemSize,
+          #pickupLocation: pickupLocation,
+          #destinationLocation: destinationLocation,
+          #licensePlate: licensePlate,
+          #itemLengthCm: itemLengthCm,
+          #itemWidthCm: itemWidthCm,
+          #itemHeightCm: itemHeightCm,
+          #notes: notes,
         }),
       ),
     ),
@@ -167,6 +223,71 @@ class MockTaskRepository extends _i1.Mock implements _i3.TaskRepository {
         Invocation.method(#getEvidenceSignedUrl, [storagePath]),
         returnValue: _i4.Future<String?>.value(),
       ) as _i4.Future<String?>);
+
+  @override
+  _i4.Future<_i2.Result<List<_i8.StorageObjectInfo>>> listEvidenceObjects(
+    String? taskId,
+  ) => (super.noSuchMethod(
+    Invocation.method(#listEvidenceObjects, [taskId]),
+    returnValue: _i4.Future<_i2.Result<List<_i8.StorageObjectInfo>>>.value(
+      _FakeResult_0<List<_i8.StorageObjectInfo>>(
+        this,
+        Invocation.method(#listEvidenceObjects, [taskId]),
+      ),
+    ),
+  ) as _i4.Future<_i2.Result<List<_i8.StorageObjectInfo>>>);
+
+  @override
+  _i4.Future<_i2.Result<void>> uploadEvidenceBytes({
+    required String? objectPath,
+    required _i9.Uint8List? bytes,
+    required String? contentType,
+    required bool? upsert,
+  }) => (super.noSuchMethod(
+    Invocation.method(#uploadEvidenceBytes, [], {
+      #objectPath: objectPath,
+      #bytes: bytes,
+      #contentType: contentType,
+      #upsert: upsert,
+    }),
+    returnValue: _i4.Future<_i2.Result<void>>.value(
+      _FakeResult_0<void>(
+        this,
+        Invocation.method(#uploadEvidenceBytes, [], {
+          #objectPath: objectPath,
+          #bytes: bytes,
+          #contentType: contentType,
+          #upsert: upsert,
+        }),
+      ),
+    ),
+  ) as _i4.Future<_i2.Result<void>>);
+
+  @override
+  _i4.Future<_i2.Result<_i5.Task>> commitEvidenceTransition({
+    required String? taskId,
+    required _i7.TaskStatus? newStatus,
+    required _i7.EvidenceType? evidenceType,
+    required String? evidencePath,
+  }) => (super.noSuchMethod(
+    Invocation.method(#commitEvidenceTransition, [], {
+      #taskId: taskId,
+      #newStatus: newStatus,
+      #evidenceType: evidenceType,
+      #evidencePath: evidencePath,
+    }),
+    returnValue: _i4.Future<_i2.Result<_i5.Task>>.value(
+      _FakeResult_0<_i5.Task>(
+        this,
+        Invocation.method(#commitEvidenceTransition, [], {
+          #taskId: taskId,
+          #newStatus: newStatus,
+          #evidenceType: evidenceType,
+          #evidencePath: evidencePath,
+        }),
+      ),
+    ),
+  ) as _i4.Future<_i2.Result<_i5.Task>>);
 
   @override
   _i4.Future<_i2.Result<_i5.Task>> acceptTask({required String? taskId}) =>

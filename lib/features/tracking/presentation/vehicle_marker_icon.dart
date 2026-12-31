@@ -1,16 +1,26 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:dispatch_tracking/core/utils/vehicle_icons.dart';
 
-/// Renders the shared vehicle icon into a Google Maps marker bitmap.
+/// Renders the shared vehicle icon into a PNG used by MapLibre symbols.
 class VehicleMarkerIcon {
   VehicleMarkerIcon._();
 
-  static final Map<String, BitmapDescriptor> _cache = {};
+  static const String _imagePrefix = 'vehicle-marker-';
 
-  static Future<BitmapDescriptor> forType(String? vehicleType) async {
+  static final Map<String, Uint8List> _cache = {};
+
+  static String keyFor(String? vehicleType) => vehicleKeyFor(vehicleType);
+
+  static String imageNameForType(String? vehicleType) =>
+      imageNameForKey(keyFor(vehicleType));
+
+  static String imageNameForKey(String vehicleKey) =>
+      '$_imagePrefix$vehicleKey';
+
+  static Future<Uint8List> bytesForType(String? vehicleType) async {
     final key = keyFor(vehicleType);
     final cached = _cache[key];
     if (cached != null) return cached;
@@ -50,15 +60,9 @@ class VehicleMarkerIcon {
       size.toInt(),
     );
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    final descriptor = BitmapDescriptor.bytes(
-      data!.buffer.asUint8List(),
-      width: size,
-      height: size,
-    );
-    _cache[key] = descriptor;
-    return descriptor;
+    image.dispose();
+    final bytes = data!.buffer.asUint8List();
+    _cache[key] = bytes;
+    return bytes;
   }
-
-  static String keyFor(String? vehicleType) =>
-      vehicleType?.trim().toLowerCase() ?? '';
 }

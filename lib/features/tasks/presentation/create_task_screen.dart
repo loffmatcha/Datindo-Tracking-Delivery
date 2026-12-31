@@ -5,6 +5,8 @@ import 'package:dispatch_tracking/features/drivers/presentation/driver_provider.
 import 'package:dispatch_tracking/core/constants/app_constants.dart';
 import 'package:dispatch_tracking/core/utils/task_input_rules.dart';
 import 'package:dispatch_tracking/core/utils/vehicle_icons.dart';
+import 'package:dispatch_tracking/core/utils/widgets.dart';
+import 'package:dispatch_tracking/core/utils/responsive.dart';
 
 /// Create task screen (Admin only).
 class CreateTaskScreen extends StatefulWidget {
@@ -27,6 +29,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   final _heightController = TextEditingController();
   final _pickupController = TextEditingController();
   final _destinationController = TextEditingController();
+  final _notesController = TextEditingController();
 
   @override
   void initState() {
@@ -44,6 +47,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     _heightController.dispose();
     _pickupController.dispose();
     _destinationController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -79,6 +83,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
       itemLengthCm: TaskInputRules.parseDimensionCm(_lengthController.text),
       itemWidthCm: TaskInputRules.parseDimensionCm(_widthController.text),
       itemHeightCm: TaskInputRules.parseDimensionCm(_heightController.text),
+      notes: _notesController.text.trim(),
     );
 
     if (mounted) {
@@ -101,10 +106,64 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     }
   }
 
+  bool get _isDirty =>
+      _itemNameController.text.isNotEmpty ||
+      _pickupController.text.isNotEmpty ||
+      _destinationController.text.isNotEmpty ||
+      _notesController.text.isNotEmpty ||
+      _licensePlateController.text.isNotEmpty ||
+      _selectedDriverId != null;
+
+  Widget _section(BuildContext context, String number, String title) => Padding(
+        padding: const EdgeInsets.only(bottom: 12, top: 4),
+        child: Text(
+          '$number  $title',
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: FontWeight.bold),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_isDirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final leave = await showConfirmDialog(
+          context,
+          title: 'Keluar dari form?',
+          message: 'Isian yang sudah diketik akan hilang.',
+          confirmText: 'Keluar',
+          cancelText: 'Lanjut Mengisi',
+          isDanger: true,
+        );
+        if (leave && context.mounted) Navigator.of(context).pop();
+      },
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Buat Tugas Baru')),
+      bottomNavigationBar: BottomActionBar(
+        child: Consumer<TaskProvider>(
+          builder: (context, taskProvider, _) {
+            return ElevatedButton(
+              onPressed: taskProvider.isActionLoading ? null : _handleCreate,
+              child: taskProvider.isActionLoading
+                  ? const SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    )
+                  : const Text('Buat Tugas'),
+            );
+          },
+        ),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -112,6 +171,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _section(context, '1.', 'Barang yang dikirim'),
               // Task type
               DropdownButtonFormField<String>(
                 value: _selectedTaskType,
@@ -148,17 +208,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 ),
                 items: AppConstants.vehicleTypes
                     .map(
-                      (t) => DropdownMenuItem(
-                        value: t,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(vehicleIconFor(t), size: 20),
-                            const SizedBox(width: 8),
-                            Text(t),
-                          ],
-                        ),
-                      ),
+                      (t) => DropdownMenuItem(value: t, child: Text(t)),
                     )
                     .toList(),
                 onChanged: (v) => setState(() => _selectedVehicleRequired = v),
@@ -183,7 +233,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
 
               // Optional item dimensions
               Text(
-                'Dimensi Barang (opsional)',
+                'Ukuran detail (boleh dikosongkan). Jika diisi, isi panjang, lebar, dan tinggi sekaligus.',
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
@@ -241,17 +291,20 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                 textCapitalization: TextCapitalization.characters,
                 decoration: const InputDecoration(
                   labelText: 'Plat Nomor Kendaraan',
+                  helperText: 'Contoh: B 1234 XYZ',
                   prefixIcon: Icon(Icons.confirmation_number_outlined),
                 ),
                 validator: TaskInputRules.validatePlate,
               ),
               const SizedBox(height: 16),
 
+              _section(context, '2.', 'Lokasi'),
               // Pickup location
               TextFormField(
                 controller: _pickupController,
                 decoration: const InputDecoration(
-                  labelText: 'Lokasi Pengambilan',
+                  labelText: 'Alamat Ambil Barang',
+                  helperText: 'Tulis lengkap: jalan, nomor, kota',
                   prefixIcon: Icon(Icons.location_on),
                 ),
                 validator: (v) => v == null || v.trim().isEmpty
@@ -264,7 +317,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               TextFormField(
                 controller: _destinationController,
                 decoration: const InputDecoration(
-                  labelText: 'Lokasi Tujuan',
+                  labelText: 'Alamat Tujuan',
+                  helperText: 'Tulis lengkap: jalan, nomor, kota',
                   prefixIcon: Icon(Icons.flag),
                 ),
                 validator: (v) => v == null || v.trim().isEmpty
@@ -273,6 +327,27 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
               ),
               const SizedBox(height: 16),
 
+              // Admin note for the driver. Shown only on the driver's task
+              // detail; it is never used for navigation or geocoding.
+              TextFormField(
+                controller: _notesController,
+                maxLines: 3,
+                minLines: 2,
+                maxLength: 300,
+                textCapitalization: TextCapitalization.sentences,
+                keyboardType: TextInputType.multiline,
+                decoration: const InputDecoration(
+                  labelText: 'Catatan untuk Driver (opsional)',
+                  helperText:
+                      'Contoh: hubungi PIC di alamat tujuan untuk detail pengantaran',
+                  helperMaxLines: 2,
+                  alignLabelWithHint: true,
+                  prefixIcon: Icon(Icons.sticky_note_2_outlined),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              _section(context, '3.', 'Siapa yang mengerjakan'),
               // Driver selection
               Consumer<DriverProvider>(
                 builder: (context, driverProvider, _) {
@@ -289,7 +364,9 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                     items: driverProvider.drivers.map((d) {
                       return DropdownMenuItem(
                         value: d.id,
-                        child: Text('${d.name ?? d.id} (${d.vehicleType})'),
+                        child: Text(
+                          '${d.name ?? 'Driver'} • ${d.vehicleType} • ${d.isOnline ? 'siap' : 'tidak siap'}',
+                        ),
                       );
                     }).toList(),
                     onChanged: (v) => setState(() => _selectedDriverId = v),
@@ -297,34 +374,7 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
                   );
                 },
               ),
-              const SizedBox(height: 32),
-
-              // Submit button
-              Consumer<TaskProvider>(
-                builder: (context, taskProvider, _) {
-                  return ElevatedButton(
-                    onPressed: taskProvider.isActionLoading
-                        ? null
-                        : _handleCreate,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: taskProvider.isActionLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text(
-                            'Buat Tugas',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  );
-                },
-              ),
+              const SizedBox(height: 16),
             ],
           ),
         ),

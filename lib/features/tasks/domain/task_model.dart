@@ -1,5 +1,6 @@
 import 'package:dispatch_tracking/core/constants/app_constants.dart';
 import 'package:dispatch_tracking/core/constants/enums.dart';
+import 'package:dispatch_tracking/core/utils/app_time.dart';
 
 double? _toDouble(dynamic value) {
   if (value == null) return null;
@@ -21,6 +22,7 @@ class Task {
   final double? itemWidthCm;
   final double? itemHeightCm;
   final String? licensePlate;
+  final String? notes;
   final String pickupLocation;
   final String destinationLocation;
   final TaskStatus status;
@@ -49,6 +51,7 @@ class Task {
     this.itemWidthCm,
     this.itemHeightCm,
     this.licensePlate,
+    this.notes,
     required this.pickupLocation,
     required this.destinationLocation,
     required this.status,
@@ -77,6 +80,7 @@ class Task {
       itemWidthCm: _toDouble(json['item_width_cm']),
       itemHeightCm: _toDouble(json['item_height_cm']),
       licensePlate: json['license_plate'] as String?,
+      notes: json['notes'] as String?,
       pickupLocation: json['pickup_location'] ?? '',
       destinationLocation: json['destination_location'] ?? '',
       status: TaskStatus.fromString(json['status'] ?? 'PENDING'),
@@ -119,13 +123,16 @@ class Task {
       'item_width_cm': itemWidthCm,
       'item_height_cm': itemHeightCm,
       'license_plate': licensePlate,
+      'notes': notes,
       'pickup_location': pickupLocation,
       'destination_location': destinationLocation,
       'status': status.name,
       'rejection_reason': rejectionReason,
-      'created_at': createdAt.toIso8601String(),
-      'completed_at': completedAt?.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
+      'created_at': AppTime.toUtcIso(createdAt),
+      'completed_at': completedAt == null
+          ? null
+          : AppTime.toUtcIso(completedAt!),
+      'updated_at': AppTime.toUtcIso(updatedAt),
       'pickup_evidence_url': pickupEvidenceUrl,
       'delivery_evidence_url': deliveryEvidenceUrl,
     };
@@ -144,6 +151,7 @@ class Task {
     double? itemWidthCm,
     double? itemHeightCm,
     String? licensePlate,
+    String? notes,
     String? pickupLocation,
     String? destinationLocation,
     TaskStatus? status,
@@ -170,6 +178,7 @@ class Task {
       itemWidthCm: itemWidthCm ?? this.itemWidthCm,
       itemHeightCm: itemHeightCm ?? this.itemHeightCm,
       licensePlate: licensePlate ?? this.licensePlate,
+      notes: notes ?? this.notes,
       pickupLocation: pickupLocation ?? this.pickupLocation,
       destinationLocation: destinationLocation ?? this.destinationLocation,
       status: status ?? this.status,
@@ -199,6 +208,7 @@ class Task {
       itemWidthCm: itemWidthCm,
       itemHeightCm: itemHeightCm,
       licensePlate: licensePlate,
+      notes: notes,
       pickupLocation: pickupLocation,
       destinationLocation: destinationLocation,
       status: status,
@@ -234,6 +244,13 @@ class Task {
     return '${_formatDimension(itemLengthCm!)} × '
         '${_formatDimension(itemWidthCm!)} × '
         '${_formatDimension(itemHeightCm!)} cm';
+  }
+
+  /// Admin's free-text note for the driver (e.g. "hubungi PIC di tujuan").
+  /// Display only: it is never part of an address or navigation query.
+  String? get displayNotes {
+    final n = notes?.trim() ?? '';
+    return n.isEmpty ? null : n;
   }
 
   bool get hasRejection =>

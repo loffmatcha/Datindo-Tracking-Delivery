@@ -1,19 +1,37 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <!-- Tracking runs in a location-type foreground service that is started
+         while the app is visible (on driver login). A while-in-use location
+         grant plus FOREGROUND_SERVICE_LOCATION is sufficient for that service
+         to keep receiving updates after the app backgrounds. ACCESS_BACKGROUND_LOCATION
+         would only be required to START a location foreground service from the
+         background, which this architecture never does, so it is deliberately
+         not requested. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Meminta pengecualian penghemat baterai satu kali (agar sistem tidak
+         mematikan layanan latar belakang di HP seperti Realme/ColorOS). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- In-app evidence camera (camera plugin). Runtime permission is requested
+         by the plugin when the camera controller initializes. Audio recording
+         is not used (enableAudio: false), so the plugin's merged RECORD_AUDIO
+         permission is removed. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission
+        android:name="android.permission.RECORD_AUDIO"
+        tools:node="remove"/>
     <!-- Android 13+ requires this runtime permission before any notification
          (including an FCM one) can be displayed. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application
-        android:label="dispatch_tracking"
+        android:label="DIW Tracking"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -43,6 +61,14 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Service penjaga pelacakan (flutter_foreground_task). Tipe location:
+             tetap berjalan setelah aplikasi di-swipe dari recent apps. Jangan
+             ubah nama class. -->
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="location"
+            android:stopWithTask="false"
+            android:exported="false" />
         <!-- The edge function targets this channel id. firebase_messaging
              creates the channel from this meta-data; without it the channel
              would not exist and Android would silently drop the notification. -->
@@ -52,9 +78,6 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@mipmap/ic_launcher" />
-        <meta-data
-            android:name="com.google.android.geo.API_KEY"
-            android:value="${MAPS_API_KEY}" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and
@@ -65,6 +88,12 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Android 11+ package visibility for opening the official Google
+             Maps HTTPS URL (app if installed, browser otherwise). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

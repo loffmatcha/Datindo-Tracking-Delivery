@@ -44,7 +44,7 @@ class DriverListScreen extends StatelessWidget {
             return const EmptyStateWidget(
               icon: Icons.people_outlined,
               title: 'Belum ada driver',
-              subtitle: 'Tekan tombol + untuk menambah driver baru',
+              subtitle: 'Tekan tombol "Driver Baru" untuk menambah driver',
             );
           }
 
@@ -58,13 +58,14 @@ class DriverListScreen extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           Navigator.of(
             context,
           ).push(MaterialPageRoute(builder: (_) => const DriverFormScreen()));
         },
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text('Driver Baru'),
       ),
     );
   }
@@ -116,13 +117,13 @@ class _DriverCard extends StatelessWidget {
                       Text(
                         driver.phone!,
                         style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: Colors.grey[600]),
+                            ?.copyWith(color: AppTheme.textMuted),
                       ),
                   ],
                 ),
               ),
               StatusBadge(
-                label: driver.isOnline ? 'Online' : 'Offline',
+                label: driver.isOnline ? 'Siap' : 'Tidak siap',
                 color: driver.isOnline ? AppTheme.successColor : Colors.grey,
               ),
             ],

@@ -252,6 +252,14 @@ class AuthRepository {
     if (message.contains('weak')) {
       return 'Password terlalu lemah.';
     }
-    return 'Terjadi kesalahan autentikasi.';
+    final lower = message.toLowerCase();
+    if (lower.contains('socket') ||
+        lower.contains('network') ||
+        lower.contains('host lookup') ||
+        lower.contains('timed out') ||
+        lower.contains('connection')) {
+      return 'Tidak ada koneksi internet. Periksa sinyal atau Wi-Fi Anda, lalu coba lagi.';
+    }
+    return 'Gagal masuk. Periksa email dan password, lalu coba lagi.';
   }
 }

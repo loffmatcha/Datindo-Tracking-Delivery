@@ -49,6 +49,11 @@ class NotificationService {
   );
 
   bool _initialized = false;
+
+  /// Recently shown foreground pushes, to drop exact duplicates (the backend
+  /// can fire the same push twice for one task change).
+  final Map<String, DateTime> _recentPushes = {};
+  static const Duration _dedupeWindow = Duration(seconds: 20);
   StreamSubscription<String>? _tokenRefreshSubscription;
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
 
@@ -163,9 +168,23 @@ class NotificationService {
     final notification = message.notification;
     if (notification == null) return;
 
+    // Same task + type + text within a few seconds is one event, not two.
+    final key = [
+      message.data['taskId'],
+      message.data['type'],
+      notification.title,
+      notification.body,
+    ].join('|');
+    final now = DateTime.now();
+    _recentPushes.removeWhere((_, t) => now.difference(t) > _dedupeWindow);
+    if (_recentPushes.containsKey(key)) return;
+    _recentPushes[key] = now;
+
     try {
       await _localNotifications.show(
-        id: notification.hashCode,
+        // Stable id: even if two copies slip through, the second REPLACES the
+        // first in the tray instead of stacking beside it.
+        id: key.hashCode & 0x7fffffff,
         title: notification.title,
         body: notification.body,
         notificationDetails: const NotificationDetails(

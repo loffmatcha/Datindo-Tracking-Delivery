@@ -1,0 +1,58 @@
+name: dispatch_tracking
+description: "Dispatch & Tracking Application - Flutter + Firebase"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # Firebase & Supabase
+  firebase_core: ^3.12.1
+  firebase_messaging: ^15.2.6
+  supabase_flutter: ^2.6.0
+
+  # State Management
+  provider: ^6.1.4
+
+  # Routing
+  go_router: ^15.1.2
+
+  # Location
+  geolocator: ^13.0.2
+
+  # Maps
+  maplibre_gl: ^0.28.1
+
+  # Utils
+  uuid: ^4.5.1
+  intl: ^0.20.2
+  equatable: ^2.0.7
+  image_picker: ^1.1.2
+  flutter_local_notifications: ^22.3.1
+  http: ^1.6.0
+
+  # Evidence pipeline (Phase 4): EXIF/orientation, watermark, JPEG encoding,
+  # content hashing, and durable app-private queue storage.
+  image: ^4.13.1
+  crypto: ^3.0.7
+  path_provider: ^2.1.6
+  camera: ^0.12.2
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  flutter_lints: ^6.0.0
+  mockito: ^5.4.6
+  build_runner: ^2.4.15
+
+flutter:
+  uses-material-design: true

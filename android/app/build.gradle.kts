@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -10,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "com.bening.dispatch.dispatch_tracking"
+    namespace = "com.bening.tracking"
     compileSdk = flutter.compileSdkVersion
 
     // Paksa sistem menggunakan NDK default Android Studio, abaikan versi 28
@@ -27,7 +25,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.bening.dispatch.dispatch_tracking"
+        applicationId = "com.bening.tracking"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -48,21 +46,15 @@ android {
         }
     }
 
-    // Read Google Maps API key from local.properties (not committed to VCS)
-    val localProperties = Properties()
-    val localPropertiesFile = rootProject.file("local.properties")
-    if (localPropertiesFile.exists()) {
-        localProperties.load(localPropertiesFile.inputStream())
-    }
-    val mapsApiKey = localProperties.getProperty("MAPS_API_KEY", "")
-
-    defaultConfig.manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
 }
 
 dependencies {
     // Must match the version flutter_local_notifications 22.3.1 requests, or
     // checkDebugAarMetadata fails with a version-mismatch error instead.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Fused Location Provider for the accuracy-gated evidence one-shot.
+    // Version matches the one bundled by geolocator_android.
+    implementation("com.google.android.gms:play-services-location:21.2.0")
 }
 
 kotlin {

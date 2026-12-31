@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:dispatch_tracking/core/utils/sync_log.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:dispatch_tracking/features/auth/presentation/auth_provider.dart';
 import 'package:dispatch_tracking/features/tasks/presentation/task_provider.dart';
+import 'package:dispatch_tracking/features/history/presentation/history_provider.dart';
 import 'package:dispatch_tracking/features/drivers/presentation/driver_provider.dart';
 import 'package:dispatch_tracking/app/theme/app_theme.dart';
 import 'package:dispatch_tracking/core/utils/vehicle_icons.dart';
@@ -22,14 +26,48 @@ class AdminDashboardScreen extends StatefulWidget {
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
 
-class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+class _AdminDashboardScreenState extends State<AdminDashboardScreen>
+    with WidgetsBindingObserver {
   int _currentIndex = 0;
+  late final TaskProvider _taskProvider;
+  late final DriverProvider _driverProvider;
+  late final HistoryProvider _historyProvider;
+  StreamSubscription<RemoteMessage>? _pushSub;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    // Back in the foreground: re-attach realtime and refresh immediately.
+    unawaited(_taskProvider.refreshActive());
+    unawaited(_driverProvider.listenToDrivers(silent: true));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pushSub?.cancel();
+    _taskProvider.reset(notify: false);
+    _driverProvider.reset(notify: false);
+    _historyProvider.reset(notify: false);
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final taskProvider = context.read<TaskProvider>();
     final driverProvider = context.read<DriverProvider>();
+    _taskProvider = taskProvider;
+    _driverProvider = driverProvider;
+    _historyProvider = context.read<HistoryProvider>();
+    // Ada push masuk (tugas ditolak/diubah driver) -> segarkan seketika.
+    _pushSub = context.read<AuthProvider>().foregroundPush.listen((m) {
+      if (!mounted) return;
+      syncLog('push', '${m.data['type']} ${m.data['taskId']}');
+      unawaited(_taskProvider.refreshActive());
+      unawaited(_driverProvider.refreshNow());
+    });
     taskProvider.listenToAllTasks();
     taskProvider.listenToRejectedTasks();
     driverProvider.listenToDrivers();
@@ -40,17 +78,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: const [
-          _AdminHomeTab(),
+        children: [
+          _AdminHomeTab(onOpenTab: (i) => setState(() => _currentIndex = i)),
           AdminTaskListScreen(),
           DriverListScreen(),
           AdminTrackingScreen(),
+          _AdminMoreTab(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) {
           setState(() => _currentIndex = index);
+          if (index == 2) context.read<DriverProvider>().refreshNow();
         },
         destinations: const [
           NavigationDestination(
@@ -71,7 +111,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           NavigationDestination(
             icon: Icon(Icons.map_outlined),
             selectedIcon: Icon(Icons.map),
-            label: 'Tracking',
+            label: 'Peta',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.more_horiz),
+            selectedIcon: Icon(Icons.more_horiz),
+            label: 'Lainnya',
           ),
         ],
       ),
@@ -81,7 +126,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
 /// Admin home tab with summary and alerts.
 class _AdminHomeTab extends StatelessWidget {
-  const _AdminHomeTab();
+  final void Function(int tabIndex) onOpenTab;
+  const _AdminHomeTab({required this.onOpenTab});
 
   @override
   Widget build(BuildContext context) {
@@ -90,38 +136,13 @@ class _AdminHomeTab extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard Admin'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.history),
-            tooltip: 'Riwayat',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const HistoryScreen(isAdmin: true),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Keluar',
-            onPressed: () async {
-              final confirmed = await showConfirmDialog(
-                context,
-                title: 'Keluar',
-                message: 'Apakah Anda yakin ingin keluar?',
-              );
-              if (confirmed && context.mounted) {
-                context.read<AuthProvider>().signOut();
-              }
-            },
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          context.read<TaskProvider>().listenToAllTasks();
-          context.read<DriverProvider>().listenToDrivers();
+          final tasks = context.read<TaskProvider>();
+          final drivers = context.read<DriverProvider>();
+          await tasks.refreshActive();
+          await drivers.listenToDrivers(silent: true);
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -173,35 +194,53 @@ class _AdminHomeTab extends StatelessWidget {
 
                   return Column(
                     children: [
-                      Row(
+                      IntrinsicHeight(
+                        child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
                             child: _SummaryCard(
                               title: 'Menunggu',
+                              onTap: () {
+                                AdminTaskListScreen.requestedFilter.value =
+                                    'PENDING';
+                                onOpenTab(1);
+                              },
                               count: pending,
                               color: AppTheme.pendingColor,
                               icon: Icons.hourglass_empty,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _SummaryCard(
                               title: 'Aktif',
+                              onTap: () {
+                                AdminTaskListScreen.requestedFilter.value =
+                                    'ACTIVE';
+                                onOpenTab(1);
+                              },
                               count: active,
                               color: AppTheme.acceptedColor,
                               icon: Icons.directions_car,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 8),
                           Expanded(
                             child: _SummaryCard(
                               title: 'Selesai',
+                              onTap: () {
+                                AdminTaskListScreen.requestedFilter.value =
+                                    'COMPLETED';
+                                onOpenTab(1);
+                              },
                               count: completed,
                               color: AppTheme.completedColor,
                               icon: Icons.check_circle,
                             ),
                           ),
                         ],
+                      ),
                       ),
                       const SizedBox(height: 16),
 
@@ -226,16 +265,21 @@ class _AdminHomeTab extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
-                                        'Tugas Ditolak (${tp.rejectedTasks.length})',
+                                        'Perlu Driver Baru (${tp.rejectedTasks.length})',
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleSmall
                                             ?.copyWith(
                                               fontWeight: FontWeight.bold,
-                                              color: AppTheme.warningColor,
+                                              color: Colors.orange.shade900,
                                             ),
                                       ),
                                     ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Driver menolak tugas ini. Ketuk untuk memilih driver pengganti.',
+                                    style: TextStyle(fontSize: 14, color: Colors.orange.shade900),
                                   ),
                                   const SizedBox(height: 8),
                                   ...tp.rejectedTasks.take(3).map((task) {
@@ -260,6 +304,8 @@ class _AdminHomeTab extends StatelessWidget {
                                       ),
                                       title: Text(
                                         '${task.displayTitle} - ${task.pickupLocation}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(fontSize: 14),
                                       ),
                                       subtitle: Text(
@@ -283,6 +329,28 @@ class _AdminHomeTab extends StatelessWidget {
                                       },
                                     );
                                   }),
+                                  if (tp.rejectedTasks.length > 3)
+                                    ListTile(
+                                      dense: true,
+                                      contentPadding: EdgeInsets.zero,
+                                      title: Text(
+                                        'Lihat semua (${tp.rejectedTasks.length})',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.orange.shade900,
+                                        ),
+                                      ),
+                                      trailing: Icon(
+                                        Icons.chevron_right,
+                                        color: Colors.orange.shade900,
+                                      ),
+                                      onTap: () {
+                                        AdminTaskListScreen.requestedFilter
+                                            .value = 'REJECTED';
+                                        onOpenTab(1);
+                                      },
+                                    ),
                                 ],
                               ),
                             ),
@@ -304,15 +372,17 @@ class _AdminHomeTab extends StatelessWidget {
                       .length;
                   return Card(
                     child: ListTile(
+                      onTap: () => onOpenTab(2),
+                      trailing: const Icon(Icons.chevron_right),
                       leading: CircleAvatar(
                         backgroundColor: onlineCount > 0
                             ? AppTheme.successColor
                             : Colors.grey,
                         child: const Icon(Icons.people, color: Colors.white),
                       ),
-                      title: Text('Driver Online: $onlineCount'),
+                      title: Text('Driver siap menerima tugas: $onlineCount'),
                       subtitle: Text(
-                        'Total: ${driverProvider.drivers.length} driver',
+                        'Dari ${driverProvider.drivers.length} driver terdaftar',
                       ),
                     ),
                   );
@@ -329,7 +399,7 @@ class _AdminHomeTab extends StatelessWidget {
           ).push(MaterialPageRoute(builder: (_) => const CreateTaskScreen()));
         },
         icon: const Icon(Icons.add),
-        label: const Text('Buat Tugas'),
+        label: const Text('Tugas Baru'),
       ),
     );
   }
@@ -340,8 +410,10 @@ class _SummaryCard extends StatelessWidget {
   final int count;
   final Color color;
   final IconData icon;
+  final VoidCallback? onTap;
 
   const _SummaryCard({
+    this.onTap,
     required this.title,
     required this.count,
     required this.color,
@@ -350,21 +422,125 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Everything inside is scaled down (never wrapped or clipped) on narrow
+    // phones or with a large system font, so the three cards always line up.
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 8),
-            Text(
-              '$count',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold, color: color),
-            ),
-            Text(title, style: Theme.of(context).textTheme.bodySmall),
-          ],
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 28),
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$count',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                  ),
+                ),
+              ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Lihat',
+                      style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    ),
+                    Icon(Icons.chevron_right, size: 16, color: AppTheme.textMuted),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// "Lainnya" tab: profile, activity history, sign out.
+class _AdminMoreTab extends StatelessWidget {
+  const _AdminMoreTab();
+
+  @override
+  Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().currentUser;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Lainnya'),
+        automaticallyImplyLeading: false,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AppTheme.primaryColor,
+                child: const Icon(Icons.person, color: Colors.white),
+              ),
+              title: Text(user?.name ?? 'Admin',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(user?.email ?? ''),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('Riwayat Aktivitas'),
+              subtitle: const Text('Semua kejadian pada tugas, urut waktu'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const HistoryScreen(isAdmin: true),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.logout),
+            label: const Text('Keluar dari Akun'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.red.shade800,
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: () async {
+              final confirmed = await showConfirmDialog(
+                context,
+                title: 'Keluar dari akun?',
+                message: 'Anda perlu masuk lagi untuk memakai aplikasi.',
+                confirmText: 'Keluar',
+                isDanger: true,
+              );
+              if (confirmed && context.mounted) {
+                context.read<AuthProvider>().signOut();
+              }
+            },
+          ),
+        ],
       ),
     );
   }

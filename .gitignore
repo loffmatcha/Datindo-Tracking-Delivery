@@ -17,6 +17,10 @@ migrate_working_dir/
 *.ipr
 *.iws
 .idea/
+.vscode/
+.kilo/
+.dart_tool/
+.claude/
 
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line
@@ -73,8 +77,41 @@ supabase/.temp/
 backup_*/
 SkripsiBening.zip
 
+# Local source archives / manual backups (e.g. lib/lib.zip)
+# These are never app assets; keep them out of the repository.
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+
+# Build outputs if created outside /build
+*.apk
+*.aab
+*.ipa
+*.dSYM/
+
+# OS / editor junk
+Thumbs.db
+Desktop.ini
+*.orig
+*.rej
+*.bak
+*.tmp
+
+# Local dependency overrides and generated coverage helpers
+pubspec_overrides.yaml
+.test_coverage.dart
+
 # Local logs
 *.log
 
 # Web / Node dependencies
 node_modules/
+
+# Markdown files
+*.md
+*.markdown
+
+#paksa readme.md
+!README.md

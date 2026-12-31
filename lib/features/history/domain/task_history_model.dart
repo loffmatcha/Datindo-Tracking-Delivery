@@ -1,4 +1,5 @@
 import 'package:dispatch_tracking/core/constants/enums.dart';
+import 'package:dispatch_tracking/core/utils/app_time.dart';
 
 /// Task history entry — audit trail for task lifecycle events.
 class TaskHistory {
@@ -36,15 +37,25 @@ class TaskHistory {
       taskId: json['task_id'] ?? '',
       actorId: json['actor_id'] ?? '',
       action: TaskAction.fromString(json['action'] ?? 'TASK_CREATED'),
-      fromStatus: json['from_status'] != null ? TaskStatus.fromString(json['from_status']) : null,
-      toStatus: json['to_status'] != null ? TaskStatus.fromString(json['to_status']) : null,
+      fromStatus: json['from_status'] != null
+          ? TaskStatus.fromString(json['from_status'])
+          : null,
+      toStatus: json['to_status'] != null
+          ? TaskStatus.fromString(json['to_status'])
+          : null,
       reason: json['reason'],
       relatedDriverId: json['related_driver_id'],
-      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : DateTime.now(),
-      
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'])
+          : DateTime.now(),
+
       // Supabase joins
-      actorName: json['actor'] != null ? json['actor']['name'] : json['actorName'],
-      relatedDriverName: json['related_driver'] != null ? json['related_driver']['users']['name'] : json['relatedDriverName'],
+      actorName: json['actor'] != null
+          ? json['actor']['name']
+          : json['actorName'],
+      relatedDriverName: json['related_driver'] != null
+          ? json['related_driver']['users']['name']
+          : json['relatedDriverName'],
     );
   }
 
@@ -57,7 +68,7 @@ class TaskHistory {
       'to_status': toStatus?.name,
       'reason': reason,
       'related_driver_id': relatedDriverId,
-      'created_at': createdAt.toIso8601String(),
+      'created_at': AppTime.toUtcIso(createdAt),
     };
   }
 }

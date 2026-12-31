@@ -16,7 +16,7 @@ enum TaskStatus {
       case TaskStatus.ON_THE_WAY:
         return 'Dalam Perjalanan';
       case TaskStatus.PICKED_UP:
-        return 'Diambil';
+        return 'Barang Sudah Diambil';
       case TaskStatus.COMPLETED:
         return 'Selesai';
     }
@@ -96,19 +96,19 @@ enum TaskAction {
       case TaskAction.TASK_REJECTED:
         return 'Ditolak';
       case TaskAction.REPLACEMENT_SUGGESTED:
-        return 'Saran Pengganti';
+        return 'Driver Pengganti Diusulkan';
       case TaskAction.TASK_REASSIGNED:
-        return 'Dialihkan';
+        return 'Dipindah ke Driver Lain';
       case TaskAction.TASK_ACCEPTED:
         return 'Diterima';
       case TaskAction.STATUS_UPDATED:
-        return 'Status Diperbarui';
+        return 'Status Diubah';
       case TaskAction.TASK_COMPLETED:
         return 'Selesai';
       case TaskAction.PICKUP_PROOF:
-        return 'Bukti Pengambilan Diunggah';
+        return 'Foto Ambil Barang Dikirim';
       case TaskAction.DELIVERY_PROOF:
-        return 'Bukti Pengiriman Diunggah';
+        return 'Foto Serah Terima Dikirim';
     }
   }
 
@@ -139,9 +139,9 @@ enum EvidenceType {
   String get displayName {
     switch (this) {
       case EvidenceType.PICKUP:
-        return 'Bukti Pengambilan';
+        return 'Foto Ambil Barang';
       case EvidenceType.DELIVERY:
-        return 'Bukti Pengiriman';
+        return 'Foto Serah Terima';
     }
   }
 

@@ -49,6 +49,12 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Aplikasi menggunakan kamera untuk mengambil foto bukti tugas.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Aplikasi memilih foto bukti dari galeri.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Lokasi digunakan untuk berbagi posisi driver dan menandai bukti foto.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

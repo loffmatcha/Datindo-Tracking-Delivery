@@ -313,6 +313,37 @@ function resolveNotification(
   return null;
 }
 
+/**
+ * Same as resolveNotification, plus: when a task is moved from driver A to
+ * driver B, driver A is told too (so the task disappears from A's list at
+ * once instead of waiting for the next poll).
+ */
+function resolveAll(
+  record: TaskRecord,
+  oldRecord: TaskRecord | null,
+): { targetUserId: string; msg: PushMessage }[] {
+  const list: { targetUserId: string; msg: PushMessage }[] = [];
+  const main = resolveNotification(record, oldRecord);
+  if (main) list.push(main);
+
+  if (
+    oldRecord &&
+    oldRecord.assigned_driver_id &&
+    record.assigned_driver_id &&
+    record.assigned_driver_id !== oldRecord.assigned_driver_id
+  ) {
+    list.push({
+      targetUserId: oldRecord.assigned_driver_id,
+      msg: {
+        title: "Tugas Dialihkan",
+        body: "Salah satu tugas Anda dialihkan ke driver lain.",
+        data: { taskId: record.id, type: "TASK_UNASSIGNED" },
+      },
+    });
+  }
+  return list;
+}
+
 serve(async (req) => {
   if (req.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
@@ -340,8 +371,8 @@ serve(async (req) => {
       return json({ message: "No record provided" }, 400);
     }
 
-    const decision = resolveNotification(record, oldRecord);
-    if (!decision) {
+    const decisions = resolveAll(record, oldRecord);
+    if (decisions.length === 0) {
       return json({ message: "No notification needed" });
     }
 
@@ -360,33 +391,39 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
 
-    const { data: targetUser, error: lookupError } = await supabase
-      .from("users")
-      .select("id, fcm_token")
-      .eq("id", decision.targetUserId)
-      .maybeSingle();
-
-    if (lookupError) {
-      console.error("Failed to load target user:", lookupError.message);
-      return json({ message: "No notification needed", reason: "lookup_failed" });
-    }
-
-    if (!targetUser?.fcm_token) {
-      return json({ message: "No notification needed", reason: "no_fcm_token" });
-    }
-
-    const delivered = await sendToToken(serviceAccount, targetUser.fcm_token, decision.msg);
-
-    // A dead token would otherwise be retried forever.
-    if (!delivered) {
-      await supabase
+    const results: Record<string, unknown>[] = [];
+    for (const decision of decisions) {
+      const { data: targetUser, error: lookupError } = await supabase
         .from("users")
-        .update({ fcm_token: null })
-        .eq("id", decision.targetUserId);
-      return json({ message: "Sent", delivered: false, tokenPruned: true });
+        .select("id, fcm_token")
+        .eq("id", decision.targetUserId)
+        .maybeSingle();
+
+      if (lookupError) {
+        console.error("Failed to load target user:", lookupError.message);
+        results.push({ to: decision.targetUserId, reason: "lookup_failed" });
+        continue;
+      }
+      if (!targetUser?.fcm_token) {
+        results.push({ to: decision.targetUserId, reason: "no_fcm_token" });
+        continue;
+      }
+
+      const delivered = await sendToToken(serviceAccount, targetUser.fcm_token, decision.msg);
+
+      // A dead token would otherwise be retried forever.
+      if (!delivered) {
+        await supabase
+          .from("users")
+          .update({ fcm_token: null })
+          .eq("id", decision.targetUserId);
+        results.push({ to: decision.targetUserId, delivered: false, tokenPruned: true });
+        continue;
+      }
+      results.push({ to: decision.targetUserId, delivered: true });
     }
 
-    return json({ message: "Sent", delivered: true });
+    return json({ message: "Sent", results });
   } catch (error) {
     // Always 200 for a handled failure: this endpoint is fire-and-forget from
     // the database's point of view, and a non-2xx only produces retry noise.

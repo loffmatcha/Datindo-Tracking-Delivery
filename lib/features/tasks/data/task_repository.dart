@@ -1,8 +1,12 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
+
+import 'dart:typed_data';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:dispatch_tracking/core/constants/enums.dart';
 import 'package:dispatch_tracking/core/errors/result.dart';
+import 'package:dispatch_tracking/features/evidence/data/evidence_remote_store.dart';
 import 'package:dispatch_tracking/features/tasks/domain/task_model.dart';
 
 /// Repository for task operations (Supabase).
@@ -21,7 +25,7 @@ import 'package:dispatch_tracking/features/tasks/domain/task_model.dart';
 /// Every mutation returns `Result<Task>` carrying the row the server actually
 /// committed, so the UI never has to wait for — or trust — a Realtime echo to
 /// learn what happened.
-class TaskRepository {
+class TaskRepository implements EvidenceRemoteStore {
   final SupabaseClient _supabase;
 
   TaskRepository({SupabaseClient? supabase})
@@ -32,6 +36,18 @@ class TaskRepository {
 
   /// Signed URLs are short-lived; the bucket is never public.
   static const int evidenceUrlTtlSeconds = 3600;
+
+  /// Marker returned when storage reports that the deterministic object path
+  /// already exists. The queue re-lists and reconciles instead of overwriting.
+  static const String evidenceAlreadyExistsCode =
+      EvidenceResultCodes.alreadyExists;
+
+  /// Marker returned when the session is missing or not authorised.
+  static const String evidenceUnauthorizedCode =
+      EvidenceResultCodes.unauthorized;
+
+  /// Marker for a transport/unknown failure with no server error body.
+  static const String networkErrorCode = 'NETWORK_ERROR';
 
   // ──────────────────────────────────────────────────────────────────
   // Task CRUD
@@ -51,10 +67,11 @@ class TaskRepository {
     double? itemLengthCm,
     double? itemWidthCm,
     double? itemHeightCm,
+    String? notes,
   }) async {
     try {
       final row = await _supabase.rpc(
-        'create_task_atomic_v2',
+        'create_task_atomic_v3',
         params: buildCreateTaskParams(
           taskType: taskType,
           itemName: itemName,
@@ -67,6 +84,7 @@ class TaskRepository {
           itemLengthCm: itemLengthCm,
           itemWidthCm: itemWidthCm,
           itemHeightCm: itemHeightCm,
+          notes: notes,
         ),
       );
       return Result.success(Task.fromJson(_asRow(row)));
@@ -93,7 +111,9 @@ class TaskRepository {
     double? itemLengthCm,
     double? itemWidthCm,
     double? itemHeightCm,
+    String? notes,
   }) {
+    final cleanNotes = notes?.trim() ?? '';
     return {
       'p_task_type': taskType.trim(),
       'p_item_name': itemName.trim(),
@@ -106,7 +126,50 @@ class TaskRepository {
       'p_item_length_cm': itemLengthCm,
       'p_item_width_cm': itemWidthCm,
       'p_item_height_cm': itemHeightCm,
+      if (cleanNotes.isNotEmpty) 'p_notes': cleanNotes,
     };
+  }
+
+  /// Admin edits the details of a task the driver has NOT accepted yet
+  /// (status PENDING). Validation (admin-only, still PENDING, required
+  /// fields) is re-checked by `update_task_details_atomic` on the server.
+  Future<Result<Task>> updateTaskDetails({
+    required String taskId,
+    required String taskType,
+    required String itemName,
+    required String vehicleRequired,
+    required String itemSize,
+    required String pickupLocation,
+    required String destinationLocation,
+    required String licensePlate,
+    double? itemLengthCm,
+    double? itemWidthCm,
+    double? itemHeightCm,
+    String? notes,
+  }) async {
+    try {
+      final row = await _supabase.rpc(
+        'update_task_details_atomic',
+        params: {
+          'p_task_id': taskId,
+          'p_task_type': taskType.trim(),
+          'p_item_name': itemName.trim(),
+          'p_vehicle_required': vehicleRequired.trim(),
+          'p_item_size': itemSize.trim(),
+          'p_pickup_location': pickupLocation.trim(),
+          'p_destination_location': destinationLocation.trim(),
+          'p_license_plate': licensePlate.trim().toUpperCase(),
+          'p_item_length_cm': itemLengthCm,
+          'p_item_width_cm': itemWidthCm,
+          'p_item_height_cm': itemHeightCm,
+          // Always sent so that clearing the note really clears it.
+          'p_notes': (notes ?? '').trim(),
+        },
+      );
+      return Result.success(Task.fromJson(_asRow(row)));
+    } catch (e) {
+      return Result.failure(_mapError(e, fallback: 'Gagal menyimpan perubahan tugas.'));
+    }
   }
 
   /// Get all tasks (one-shot).
@@ -162,6 +225,7 @@ class TaskRepository {
   }
 
   /// Get a single task.
+  @override
   Future<Result<Task>> getTask(String taskId) async {
     try {
       final response = await _supabase
@@ -219,7 +283,10 @@ class TaskRepository {
           .uploadBinary(
             objectPath,
             bytes,
-            fileOptions: const FileOptions(upsert: true),
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: contentTypeForPath(objectPath),
+            ),
           );
 
       return Result.success(objectPath);
@@ -255,9 +322,8 @@ class TaskRepository {
     return '$taskId/${type.storageStem}.$ext';
   }
 
-  /// Exchange a stored evidence path for a short-lived signed URL.
-  /// Returns null when the object is missing or the caller is not allowed
-  /// to read it (RLS denies).
+  /// Resolves a stored evidence path into a short-lived signed URL so a
+  /// private-bucket object can be rendered.
   Future<String?> getEvidenceSignedUrl(String storagePath) async {
     if (storagePath.isEmpty) return null;
     // Already a full URL (legacy rows) — nothing to sign.
@@ -270,6 +336,129 @@ class TaskRepository {
       _log('getEvidenceSignedUrl', e);
       return null;
     }
+  }
+
+  // ──────────────────────────────────────────────────────────────────
+  // Evidence remote store (Phase 4 queue)
+  // ──────────────────────────────────────────────────────────────────
+
+  /// Lists the objects directly under a task's storage folder.
+  ///
+  /// This is a client-side pre-check only. The authoritative existence,
+  /// ownership and MIME validation happens in the RPC (see
+  /// `supabase/patch_evidence_object_guard.sql`).
+  @override
+  Future<Result<List<StorageObjectInfo>>> listEvidenceObjects(
+    String taskId,
+  ) async {
+    try {
+      final files = await _supabase.storage
+          .from(evidenceBucket)
+          .list(path: taskId);
+      return Result.success(
+        files.map((file) {
+          final metadata = file.metadata;
+          return StorageObjectInfo(
+            name: file.name,
+            sizeBytes: (metadata?['size'] as num?)?.toInt(),
+            mimeType: metadata?['mimetype'] as String?,
+            ownerId: file.owner,
+            updatedAt: DateTime.tryParse(file.updatedAt ?? ''),
+          );
+        }).toList(),
+      );
+    } catch (e) {
+      _log('listEvidenceObjects', e);
+      return Result.failure('Gagal memeriksa objek bukti di penyimpanan.');
+    }
+  }
+
+  /// Uploads already-validated bytes to a deterministic object path.
+  ///
+  /// Callers choose [upsert] explicitly. The queue uses `false` so an accepted
+  /// object is never silently replaced; a duplicate is reconciled by listing.
+  @override
+  Future<Result<void>> uploadEvidenceBytes({
+    required String objectPath,
+    required Uint8List bytes,
+    required String contentType,
+    required bool upsert,
+  }) async {
+    try {
+      await _supabase.storage
+          .from(evidenceBucket)
+          .uploadBinary(
+            objectPath,
+            bytes,
+            fileOptions: FileOptions(upsert: upsert, contentType: contentType),
+          );
+      return Result.success(null);
+    } on StorageException catch (e) {
+      _log('uploadEvidenceBytes(storage)', e);
+      final status = e.statusCode;
+      final text = '${e.message} ${e.error ?? ''}'.toLowerCase();
+      if (status == '409' ||
+          text.contains('already exists') ||
+          text.contains('duplicate')) {
+        return Result.failure(evidenceAlreadyExistsCode);
+      }
+      if (status == '401' ||
+          status == '403' ||
+          text.contains('jwt') ||
+          text.contains('unauthorized')) {
+        return Result.failure(evidenceUnauthorizedCode);
+      }
+      return Result.failure(
+        'Gagal mengunggah foto bukti. Periksa koneksi dan coba lagi.',
+      );
+    } catch (e) {
+      _log('uploadEvidenceBytes', e);
+      return Result.failure('Gagal mengunggah foto bukti.');
+    }
+  }
+
+  /// Runs the existing atomic status RPC with an evidence path.
+  ///
+  /// The server derives the actor from the JWT and re-validates the Storage
+  /// object; this method adds no client-side authority.
+  ///
+  /// Unlike [updateTaskStatus], this returns the RAW server error code so the
+  /// queue can distinguish a missing object, an ownership mismatch, a
+  /// reassignment, and a transport failure. The UI never displays the raw code.
+  @override
+  Future<Result<Task>> commitEvidenceTransition({
+    required String taskId,
+    required TaskStatus newStatus,
+    required EvidenceType evidenceType,
+    required String evidencePath,
+  }) async {
+    try {
+      final row = await _supabase.rpc(
+        'update_task_status_atomic',
+        params: {
+          'p_task_id': taskId,
+          'p_new_status': newStatus.name,
+          'p_evidence_type': evidenceType.name,
+          'p_file_path': evidencePath,
+          'p_reason': null,
+        },
+      );
+      return Result.success(Task.fromJson(_asRow(row)));
+    } on PostgrestException catch (e) {
+      final details = '${e.message} ${e.details ?? ''}';
+      return Result.failure(details.isEmpty ? networkErrorCode : details);
+    } catch (e) {
+      _log('commitEvidenceTransition', e);
+      return Result.failure(networkErrorCode);
+    }
+  }
+
+  static String contentTypeForPath(String objectPath) {
+    final lower = objectPath.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    if (lower.endsWith('.heic')) return 'image/heic';
+    return 'image/jpeg';
   }
 
   // ──────────────────────────────────────────────────────────────────
@@ -396,7 +585,8 @@ class TaskRepository {
       final response = await _supabase
           .from('tasks')
           .select()
-          .eq('status', TaskStatus.PENDING.name);
+          .eq('status', TaskStatus.PENDING.name)
+          .order('updated_at', ascending: false);
       return Result.success(
         response
             .map((item) => Task.fromJson(item))
@@ -415,6 +605,7 @@ class TaskRepository {
         .from('tasks')
         .stream(primaryKey: ['id'])
         .eq('status', TaskStatus.PENDING.name)
+        .order('updated_at', ascending: false)
         .map(
           (list) => list
               .map((item) => Task.fromJson(item))
@@ -457,7 +648,16 @@ class TaskRepository {
         'ILLEGAL_TRANSITION': 'Transisi status tidak diizinkan.',
         'EVIDENCE_REQUIRED_PICKUP': 'Foto bukti pengambilan wajib diunggah.',
         'EVIDENCE_REQUIRED_DELIVERY': 'Foto bukti pengiriman wajib diunggah.',
+        'EVIDENCE_OBJECT_MISSING':
+            'Server tidak menemukan objek bukti di penyimpanan.',
+        'EVIDENCE_PATH_INVALID': 'Lokasi objek bukti tidak valid.',
+        'EVIDENCE_OWNER_MISMATCH': 'Bukti ini bukan milik sesi Anda.',
+        'EVIDENCE_MIME_INVALID': 'Jenis berkas bukti tidak diizinkan.',
+        'EVIDENCE_SIZE_INVALID': 'Ukuran berkas bukti tidak diizinkan.',
+        'EVIDENCE_TYPE_INVALID': 'Jenis bukti tidak sesuai status tugas.',
         'TASK_ALREADY_COMPLETED': 'Tugas sudah selesai.',
+        'TASK_NOT_EDITABLE':
+            'Tugas tidak bisa diedit karena driver sudah menerimanya.',
         'CANNOT_REJECT_AFTER_ACCEPTING':
             'Tugas hanya dapat ditolak sebelum diterima.',
         'CANNOT_SUGGEST_SELF':

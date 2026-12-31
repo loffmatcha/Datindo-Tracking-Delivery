@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "756860203892",
+    "firebase_url": "https://dispatchntracking-default-rtdb.asia-southeast1.firebasedatabase.app",
     "project_id": "dispatchntracking",
     "storage_bucket": "dispatchntracking.firebasestorage.app"
   },
@@ -12,7 +13,12 @@
           "package_name": "com.bening.dispatch.dispatch_tracking"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "756860203892-ffcb11ipm6lgekivl9odiik7upfgftjv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDiraQsEEOUZEepA7q_KO9Hrekuf3EYt-M"
@@ -20,7 +26,55 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "756860203892-ffcb11ipm6lgekivl9odiik7upfgftjv.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "756860203892-2u4j1904528limtg9eskdq36h4fee98i.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.bening.dispatch.dispatchTracking"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:756860203892:android:c7fbd39381511af33f7221",
+        "android_client_info": {
+          "package_name": "com.bening.tracking"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "756860203892-ffcb11ipm6lgekivl9odiik7upfgftjv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDiraQsEEOUZEepA7q_KO9Hrekuf3EYt-M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "756860203892-ffcb11ipm6lgekivl9odiik7upfgftjv.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "756860203892-2u4j1904528limtg9eskdq36h4fee98i.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.bening.dispatch.dispatchTracking"
+              }
+            }
+          ]
         }
       }
     }

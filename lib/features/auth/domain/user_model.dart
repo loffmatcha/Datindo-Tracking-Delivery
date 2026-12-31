@@ -1,4 +1,5 @@
 import 'package:dispatch_tracking/core/constants/enums.dart';
+import 'package:dispatch_tracking/core/utils/app_time.dart';
 
 /// User model — shared between Admin and Driver.
 class AppUser {
@@ -27,8 +28,12 @@ class AppUser {
       email: json['email'] ?? '',
       phone: json['phone'] ?? '',
       role: UserRole.fromString(json['role'] ?? 'DRIVER'),
-      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : DateTime.now(),
-      updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : DateTime.now(),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'])
+          : DateTime.now(),
+      updatedAt: json['updated_at'] != null
+          ? DateTime.parse(json['updated_at'])
+          : DateTime.now(),
     );
   }
 
@@ -39,8 +44,8 @@ class AppUser {
       'email': email,
       'phone': phone,
       'role': role.name,
-      'created_at': createdAt.toIso8601String(),
-      'updated_at': updatedAt.toIso8601String(),
+      'created_at': AppTime.toUtcIso(createdAt),
+      'updated_at': AppTime.toUtcIso(updatedAt),
     };
   }
 

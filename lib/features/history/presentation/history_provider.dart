@@ -11,6 +11,8 @@ class HistoryProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   StreamSubscription? _subscription;
+  void Function()? _relisten;
+  Timer? _retryTimer;
 
   HistoryProvider({required HistoryRepository historyRepository})
       : _historyRepository = historyRepository;
@@ -21,6 +23,7 @@ class HistoryProvider extends ChangeNotifier {
 
   /// Listen to all history (Admin).
   void listenToAllHistory() {
+    _relisten = () => listenToAllHistory();
     _setLoading(true);
     _subscription?.cancel();
     _subscription = _historyRepository.getAllHistoryStream().listen(
@@ -34,12 +37,14 @@ class HistoryProvider extends ChangeNotifier {
         _error = 'Gagal memuat riwayat.';
         _isLoading = false;
         notifyListeners();
+        _scheduleRetry();
       },
     );
   }
 
   /// Listen to task-specific history.
   void listenToTaskHistory(String taskId) {
+    _relisten = () => listenToTaskHistory(taskId);
     _setLoading(true);
     _subscription?.cancel();
     _subscription = _historyRepository.getTaskHistoryStream(taskId).listen(
@@ -53,12 +58,14 @@ class HistoryProvider extends ChangeNotifier {
         _error = 'Gagal memuat riwayat tugas.';
         _isLoading = false;
         notifyListeners();
+        _scheduleRetry();
       },
     );
   }
 
   /// Listen to driver's history.
   void listenToDriverHistory(String driverId) {
+    _relisten = () => listenToDriverHistory(driverId);
     _setLoading(true);
     _subscription?.cancel();
     _subscription = _historyRepository.getDriverHistoryStream(driverId).listen(
@@ -72,6 +79,7 @@ class HistoryProvider extends ChangeNotifier {
         _error = 'Gagal memuat riwayat.';
         _isLoading = false;
         notifyListeners();
+        _scheduleRetry();
       },
     );
   }
@@ -92,6 +100,34 @@ class HistoryProvider extends ChangeNotifier {
     _setLoading(false);
   }
 
+  /// Re-attaches the last history listener (resume / connection recovery).
+  void refresh() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _relisten?.call();
+  }
+
+  void _scheduleRetry() {
+    if (_retryTimer != null) return;
+    _retryTimer = Timer(const Duration(seconds: 5), () {
+      _retryTimer = null;
+      _relisten?.call();
+    });
+  }
+
+  /// Stops listeners and clears data (call on sign-out).
+  void reset({bool notify = true}) {
+    _subscription?.cancel();
+    _subscription = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _relisten = null;
+    _historyEntries = [];
+    _isLoading = false;
+    _error = null;
+    if (notify) notifyListeners();
+  }
+
   void clearError() {
     _error = null;
     notifyListeners();
@@ -104,6 +140,7 @@ class HistoryProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _subscription?.cancel();
     super.dispose();
   }

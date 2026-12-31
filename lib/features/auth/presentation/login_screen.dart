@@ -30,20 +30,12 @@ class _LoginScreenState extends State<LoginScreen> {
     final authProvider = context.read<AuthProvider>();
     authProvider.clearError();
 
-    final success = await authProvider.signIn(
+    await authProvider.signIn(
       _emailController.text.trim(),
       _passwordController.text,
     );
 
-    if (!success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(authProvider.error ?? 'Login gagal.'),
-          backgroundColor: AppTheme.errorColor,
-        ),
-      );
-    }
-    // Navigation is handled by the router based on auth state
+    // Error is shown inline by the form. Navigation is handled by the router based on auth state
   }
 
   @override
@@ -60,34 +52,53 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Logo / Title
-                  Icon(
-                    Icons.local_shipping_rounded,
-                    size: 80,
-                    color: AppTheme.primaryColor,
+                  Center(
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.brandOrange,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.local_shipping_rounded,
+                        size: 52,
+                        color: AppTheme.ink,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Dispatch & Tracking',
+                    'DIW Tracking',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryColor,
-                        ),
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'by Bening',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppTheme.primaryColor,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Masuk ke akun Anda',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: Colors.grey[600],
-                        ),
+                    style: Theme.of(context).textTheme.bodyLarge
+                        ?.copyWith(color: AppTheme.textMuted),
                   ),
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 32),
 
                   // Email field
                   TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.username],
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                       labelText: 'Email',
@@ -129,45 +140,72 @@ class _LoginScreenState extends State<LoginScreen> {
                       if (value == null || value.isEmpty) {
                         return 'Password wajib diisi.';
                       }
-                      if (value.length < 6) {
-                        return 'Password minimal 6 karakter.';
-                      }
                       return null;
                     },
                   ),
-                  const SizedBox(height: 32),
+                  // Inline error: stays visible until the user tries again.
+                  Consumer<AuthProvider>(
+                    builder: (context, auth, _) {
+                      final error = auth.error;
+                      if (error == null || error.isEmpty) {
+                        return const SizedBox(height: 24);
+                      }
+                      return Container(
+                        margin: const EdgeInsets.only(top: 16, bottom: 16),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFE1E2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppTheme.logoRed),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              color: AppTheme.errorText,
+                              size: 24,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                error,
+                                style: TextStyle(
+                                  color: AppTheme.errorText,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
 
                   // Login button
                   Consumer<AuthProvider>(
                     builder: (context, auth, child) {
                       return ElevatedButton(
                         onPressed: auth.isLoading ? null : _handleLogin,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryColor,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
                         child: auth.isLoading
                             ? const SizedBox(
-                                height: 20,
-                                width: 20,
+                                height: 22,
+                                width: 22,
                                 child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
+                                  strokeWidth: 2.5,
+                                  color: AppTheme.ink,
                                 ),
                               )
-                            : const Text(
-                                'Masuk',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                            : const Text('Masuk'),
                       );
                     },
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Lupa password? Hubungi admin Anda untuk mengatur ulang.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, color: AppTheme.textMuted),
                   ),
                 ],
               ),

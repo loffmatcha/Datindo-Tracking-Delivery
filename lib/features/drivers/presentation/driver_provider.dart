@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:dispatch_tracking/features/drivers/data/driver_repository.dart';
 import 'package:dispatch_tracking/features/drivers/domain/driver_model.dart';
+import 'package:dispatch_tracking/core/utils/sync_log.dart';
 
 /// Driver management state provider.
 class DriverProvider extends ChangeNotifier {
@@ -22,13 +23,15 @@ class DriverProvider extends ChangeNotifier {
   String? get error => _error;
 
   /// Start listening to drivers stream.
-  Future<void> listenToDrivers() async {
-    await loadDrivers(); // initial fetch
+  Future<void> listenToDrivers({bool silent = false}) async {
+    await loadDrivers(silent: silent); // initial fetch
 
+    _startPolling();
     _subscription?.cancel();
     _subscription = _driverRepository.getDriversStream().listen(
       (driversList) {
         _drivers = driversList;
+        syncLog('stream', 'driver n=${driversList.length}');
         _isLoading = false;
         _error = null;
         notifyListeners();
@@ -37,13 +40,15 @@ class DriverProvider extends ChangeNotifier {
         print('Realtime driver stream error (falling back to initial data): $e');
         _isLoading = false;
         notifyListeners();
+        _scheduleResubscribe();
       },
+      onDone: _scheduleResubscribe,
     );
   }
 
   /// Load drivers (one-shot).
-  Future<void> loadDrivers() async {
-    _setLoading(true);
+  Future<void> loadDrivers({bool silent = false}) async {
+    if (!silent) _setLoading(true);
     final result = await _driverRepository.getDrivers();
     result.when(
       success: (drivers) {
@@ -51,10 +56,70 @@ class DriverProvider extends ChangeNotifier {
         _error = null;
       },
       failure: (error) {
-        _error = error;
+        if (!silent) _error = error;
       },
     );
-    _setLoading(false);
+    if (silent) {
+      notifyListeners();
+    } else {
+      _setLoading(false);
+    }
+  }
+
+  Timer? _retryTimer;
+  Timer? _pollTimer;
+
+  /// Jaring pengaman: ambil ulang daftar driver tiap 5 detik (diam-diam).
+  /// UI hanya diperbarui jika ada perubahan, jadi tidak berkedip.
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) => _poll());
+  }
+
+  Future<void> _poll() async {
+    if (_subscription == null) return;
+    final result = await _driverRepository.getDrivers();
+    result.when(
+      success: (list) {
+        if (_signature(list) != _signature(_drivers)) {
+          _drivers = list;
+          _error = null;
+          syncLog('poll', 'driver BERUBAH n=${list.length}');
+          notifyListeners();
+        }
+      },
+      failure: (_) {},
+    );
+  }
+
+  String _signature(List<Driver> l) => l
+      .map((d) => '${d.id}|${d.isOnline}|${d.name}|${d.phone}|${d.vehicleType}')
+      .join(';');
+
+  /// Muat ulang sekarang (dipanggil saat tab Driver dibuka).
+  Future<void> refreshNow() => _poll();
+
+  void _scheduleResubscribe() {
+    if (_retryTimer != null) return;
+    _retryTimer = Timer(const Duration(seconds: 5), () {
+      _retryTimer = null;
+      if (_subscription != null) listenToDrivers(silent: true);
+    });
+  }
+
+  /// Stops listeners and clears data (call on sign-out).
+  void reset({bool notify = true}) {
+    _subscription?.cancel();
+    _subscription = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    _drivers = [];
+    _selectedDriver = null;
+    _isLoading = false;
+    _error = null;
+    if (notify) notifyListeners();
   }
 
   /// Get a single driver.
@@ -104,8 +169,25 @@ class DriverProvider extends ChangeNotifier {
   }
 
   /// Update online status.
+  ///
+  /// Optimistic: the switch flips immediately, then the server is updated.
+  /// If the server rejects it, the switch returns to its previous position.
   Future<bool> updateOnlineStatus(String driverId, bool isOnline) async {
+    final index = _drivers.indexWhere((d) => d.id == driverId);
+    final previous = index >= 0 ? _drivers[index] : null;
+    if (previous != null) {
+      _drivers = List.of(_drivers)..[index] = previous.copyWith(isOnline: isOnline);
+      notifyListeners();
+    }
+
     final result = await _driverRepository.updateOnlineStatus(driverId, isOnline);
+    if (!result.isSuccess && previous != null) {
+      final i = _drivers.indexWhere((d) => d.id == driverId);
+      if (i >= 0) {
+        _drivers = List.of(_drivers)..[i] = previous;
+        notifyListeners();
+      }
+    }
     return result.isSuccess;
   }
 
@@ -136,6 +218,7 @@ class DriverProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
     _subscription?.cancel();
     super.dispose();
   }
