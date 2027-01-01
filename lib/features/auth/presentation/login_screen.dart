@@ -76,7 +76,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       color: AppTheme.ink,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     'by Bening',
                     textAlign: TextAlign.center,
@@ -154,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         margin: const EdgeInsets.only(top: 16, bottom: 16),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFE1E2),
+                          color: AppTheme.dangerSoft,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: AppTheme.logoRed),
                         ),
@@ -166,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: AppTheme.errorText,
                               size: 24,
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 error,
@@ -201,11 +201,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       );
                     },
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   Text(
                     'Lupa password? Hubungi admin Anda untuk mengatur ulang.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 15, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: AppTheme.typeBody, color: AppTheme.textMuted),
                   ),
                 ],
               ),

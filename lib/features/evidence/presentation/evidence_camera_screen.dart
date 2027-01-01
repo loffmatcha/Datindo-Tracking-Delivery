@@ -12,6 +12,7 @@ import 'package:dispatch_tracking/features/evidence/data/reverse_geocoder.dart';
 import 'package:dispatch_tracking/features/evidence/domain/evidence_models.dart';
 import 'package:dispatch_tracking/features/evidence/domain/evidence_watermark.dart';
 import 'package:dispatch_tracking/features/evidence/presentation/evidence_camera_adapter.dart';
+import 'package:dispatch_tracking/app/theme/app_theme.dart';
 
 /// Frozen result returned by the in-app camera.
 ///
@@ -613,7 +614,7 @@ class _EvidenceCameraScreenState extends State<EvidenceCameraScreen>
               ),
             ),
             if (!frozen) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'Waktu dan lokasi akan tercetak di foto saat tombol ditekan.',
                 textAlign: TextAlign.center,
@@ -709,7 +710,7 @@ class _CaptureButton extends StatelessWidget {
           ),
           child: busy
               ? const Padding(
-                  padding: EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(24),
                   child: CircularProgressIndicator(
                     color: Colors.white,
                     strokeWidth: 3,
@@ -732,7 +733,7 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.red.withValues(alpha: 0.9),
+        color: AppTheme.errorColor.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:dispatch_tracking/core/utils/sync_log.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:dispatch_tracking/features/auth/presentation/auth_provider.dart';
 import 'package:dispatch_tracking/features/tasks/presentation/task_provider.dart';
@@ -17,6 +18,7 @@ import 'package:dispatch_tracking/features/tasks/presentation/create_task_screen
 import 'package:dispatch_tracking/features/tasks/presentation/task_detail_screen.dart';
 import 'package:dispatch_tracking/features/history/presentation/history_screen.dart';
 import 'package:dispatch_tracking/features/tracking/presentation/admin_tracking_screen.dart';
+import 'package:dispatch_tracking/features/vehicles/presentation/vehicle_plate_list_screen.dart';
 
 /// Admin dashboard — main screen after login.
 class AdminDashboardScreen extends StatefulWidget {
@@ -143,6 +145,7 @@ class _AdminHomeTab extends StatelessWidget {
           final drivers = context.read<DriverProvider>();
           await tasks.refreshActive();
           await drivers.listenToDrivers(silent: true);
+          HapticFeedback.selectionClick();
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -251,7 +254,15 @@ class _AdminHomeTab extends StatelessWidget {
                             return const SizedBox.shrink();
                           }
                           return Card(
-                            color: Colors.orange.shade50,
+                            color: AppTheme.warningSoft,
+                            elevation: 2,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: const BorderSide(
+                                color: AppTheme.warningColor,
+                                width: 1.5,
+                              ),
+                            ),
                             child: Padding(
                               padding: const EdgeInsets.all(16),
                               child: Column(
@@ -271,7 +282,7 @@ class _AdminHomeTab extends StatelessWidget {
                                             .titleSmall
                                             ?.copyWith(
                                               fontWeight: FontWeight.bold,
-                                              color: Colors.orange.shade900,
+                                              color: AppTheme.warningFg,
                                             ),
                                       ),
                                     ],
@@ -279,7 +290,7 @@ class _AdminHomeTab extends StatelessWidget {
                                   const SizedBox(height: 4),
                                   Text(
                                     'Driver menolak tugas ini. Ketuk untuk memilih driver pengganti.',
-                                    style: TextStyle(fontSize: 14, color: Colors.orange.shade900),
+                                    style: TextStyle(fontSize: 14, color: AppTheme.warningFg),
                                   ),
                                   const SizedBox(height: 8),
                                   ...tp.rejectedTasks.take(3).map((task) {
@@ -338,12 +349,12 @@ class _AdminHomeTab extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
-                                          color: Colors.orange.shade900,
+                                          color: AppTheme.warningFg,
                                         ),
                                       ),
                                       trailing: Icon(
                                         Icons.chevron_right,
-                                        color: Colors.orange.shade900,
+                                        color: AppTheme.warningFg,
                                       ),
                                       onTap: () {
                                         AdminTaskListScreen.requestedFilter
@@ -428,14 +439,19 @@ class _SummaryCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        onTap: onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, color: color, size: 28),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -462,7 +478,7 @@ class _SummaryCard extends StatelessWidget {
                   children: [
                     Text(
                       'Lihat',
-                      style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                      style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                     ),
                     Icon(Icons.chevron_right, size: 16, color: AppTheme.textMuted),
                   ],
@@ -506,6 +522,22 @@ class _AdminMoreTab extends StatelessWidget {
           const SizedBox(height: 8),
           Card(
             child: ListTile(
+              leading: const Icon(Icons.confirmation_number_outlined),
+              title: const Text('Master Plat Nomor'),
+              subtitle: const Text('Kelola daftar plat kendaraan'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const VehiclePlateListScreen(),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
               leading: const Icon(Icons.history),
               title: const Text('Riwayat Aktivitas'),
               subtitle: const Text('Semua kejadian pada tugas, urut waktu'),
@@ -524,7 +556,7 @@ class _AdminMoreTab extends StatelessWidget {
             icon: const Icon(Icons.logout),
             label: const Text('Keluar dari Akun'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.red.shade800,
+              foregroundColor: AppTheme.dangerFg,
               minimumSize: const Size.fromHeight(52),
             ),
             onPressed: () async {

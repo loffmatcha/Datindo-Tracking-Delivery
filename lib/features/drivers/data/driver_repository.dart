@@ -42,8 +42,8 @@ class DriverRepository {
           .order('created_at', ascending: false);
       final drivers = response.map((doc) => Driver.fromJson(doc)).toList();
       return Result.success(drivers);
-    } catch (e, st) {
-      print('Error getDrivers: \$e\\n\$st');
+    } catch (e) {
+      print('Error getDrivers: \$e');
       return Result.failure('Gagal memuat daftar driver: \$e');
     }
   }
@@ -60,8 +60,8 @@ class DriverRepository {
         return Result.failure('Driver tidak ditemukan.');
       }
       return Result.success(Driver.fromJson(response));
-    } catch (e, st) {
-      print('Error getDriver: \$e\\n\$st');
+    } catch (e) {
+      print('Error getDriver: \$e');
       return Result.failure('Gagal memuat data driver: \$e');
     }
   }
@@ -129,21 +129,50 @@ class DriverRepository {
           .eq('is_online', true);
       final drivers = response.map((doc) => Driver.fromJson(doc)).toList();
       return Result.success(drivers);
-    } catch (e, st) {
-      print('Error getOnlineDrivers: \$e\\n\$st');
+    } catch (e) {
+      print('Error getOnlineDrivers: \$e');
       return Result.failure('Gagal mengambil daftar driver online: \$e');
     }
   }
 
-  /// Delete driver.
+  /// Delete driver account (Supabase Auth + profile + driver row) through the
+  /// admin-only Edge Function. History rows are preserved server-side.
   Future<Result<void>> deleteDriver(String driverId) async {
     try {
-      // drivers FK cascades from users, so delete users row
-      // which will cascade to drivers and locations
-      await _supabase.from('users').delete().eq('id', driverId);
-      return Result.success(null);
-    } catch (e) {
+      final response = await _supabase.functions.invoke(
+        'delete-driver-account',
+        body: {'driverId': driverId},
+      );
+      final data = response.data;
+      if (data is Map && data['success'] == true) {
+        return Result.success(null);
+      }
+      final code = data is Map ? data['code']?.toString() : null;
+      switch (code) {
+        case 'DRIVER_HAS_ACTIVE_TASKS':
+          return Result.failure(
+            'Driver masih memiliki tugas aktif. Alihkan tugas lewat Ganti Driver terlebih dahulu.',
+          );
+        case 'DRIVER_NOT_FOUND':
+          return Result.failure('Driver tidak ditemukan.');
+        case 'ADMIN_ONLY':
+          return Result.failure('Hanya admin yang dapat menghapus driver.');
+        case 'CANNOT_DELETE_SELF':
+          return Result.failure('Akun yang sedang digunakan tidak dapat dihapus.');
+        default:
+          final message = data is Map ? data['message']?.toString() : null;
+          return Result.failure(message ?? 'Gagal menghapus driver.');
+      }
+    } on FunctionException catch (e) {
+      final details = e.details;
+      if (details is Map && details['code'] == 'DRIVER_HAS_ACTIVE_TASKS') {
+        return Result.failure(
+          'Driver masih memiliki tugas aktif. Alihkan tugas lewat Ganti Driver terlebih dahulu.',
+        );
+      }
       return Result.failure('Gagal menghapus driver.');
+    } catch (_) {
+      return Result.failure('Gagal menghapus driver. Periksa koneksi internet.');
     }
   }
 }

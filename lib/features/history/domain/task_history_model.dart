@@ -49,13 +49,13 @@ class TaskHistory {
           ? DateTime.parse(json['created_at'])
           : DateTime.now(),
 
-      // Supabase joins
+      // Supabase joins + deletion snapshots keep the name readable.
       actorName: json['actor'] != null
           ? json['actor']['name']
-          : json['actorName'],
+          : (json['actorName'] ?? json['actor_name']),
       relatedDriverName: json['related_driver'] != null
           ? json['related_driver']['users']['name']
-          : json['relatedDriverName'],
+          : (json['relatedDriverName'] ?? json['related_driver_name']),
     );
   }
 

@@ -43,6 +43,7 @@ class BottomActionBar extends StatelessWidget {
       shadowColor: Colors.black26,
       child: SafeArea(
         top: false,
+        minimum: const EdgeInsets.only(bottom: 8),
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             context.pagePadding,

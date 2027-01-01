@@ -25,6 +25,10 @@ class Task {
   final String? notes;
   final String pickupLocation;
   final String destinationLocation;
+  final double? pickupLat;
+  final double? pickupLng;
+  final double? destinationLat;
+  final double? destinationLng;
   final TaskStatus status;
   final String? rejectionReason;
   final DateTime createdAt;
@@ -54,6 +58,10 @@ class Task {
     this.notes,
     required this.pickupLocation,
     required this.destinationLocation,
+    this.pickupLat,
+    this.pickupLng,
+    this.destinationLat,
+    this.destinationLng,
     required this.status,
     this.rejectionReason,
     required this.createdAt,
@@ -83,6 +91,10 @@ class Task {
       notes: json['notes'] as String?,
       pickupLocation: json['pickup_location'] ?? '',
       destinationLocation: json['destination_location'] ?? '',
+      pickupLat: _toDouble(json['pickup_lat']),
+      pickupLng: _toDouble(json['pickup_lng']),
+      destinationLat: _toDouble(json['destination_lat']),
+      destinationLng: _toDouble(json['destination_lng']),
       status: TaskStatus.fromString(json['status'] ?? 'PENDING'),
       rejectionReason: json['rejection_reason'],
       createdAt: json['created_at'] != null
@@ -97,16 +109,17 @@ class Task {
       pickupEvidenceUrl: json['pickup_evidence_url'],
       deliveryEvidenceUrl: json['delivery_evidence_url'],
 
-      // Supabase joins can return nested objects
+      // Supabase joins can return nested objects. The snapshot columns keep
+      // the name readable after a driver account is deleted.
       adminName: json['admin'] != null
           ? json['admin']['name']
           : json['adminName'],
       assignedDriverName: json['assigned_driver'] != null
           ? json['assigned_driver']['users']['name']
-          : json['assignedDriverName'],
+          : (json['assignedDriverName'] ?? json['assigned_driver_name']),
       suggestedDriverName: json['suggested_driver'] != null
           ? json['suggested_driver']['users']['name']
-          : json['suggestedDriverName'],
+          : (json['suggestedDriverName'] ?? json['suggested_driver_name']),
     );
   }
 
@@ -126,6 +139,10 @@ class Task {
       'notes': notes,
       'pickup_location': pickupLocation,
       'destination_location': destinationLocation,
+      'pickup_lat': pickupLat,
+      'pickup_lng': pickupLng,
+      'destination_lat': destinationLat,
+      'destination_lng': destinationLng,
       'status': status.name,
       'rejection_reason': rejectionReason,
       'created_at': AppTime.toUtcIso(createdAt),
@@ -154,6 +171,10 @@ class Task {
     String? notes,
     String? pickupLocation,
     String? destinationLocation,
+    double? pickupLat,
+    double? pickupLng,
+    double? destinationLat,
+    double? destinationLng,
     TaskStatus? status,
     String? rejectionReason,
     DateTime? createdAt,
@@ -181,6 +202,10 @@ class Task {
       notes: notes ?? this.notes,
       pickupLocation: pickupLocation ?? this.pickupLocation,
       destinationLocation: destinationLocation ?? this.destinationLocation,
+      pickupLat: pickupLat ?? this.pickupLat,
+      pickupLng: pickupLng ?? this.pickupLng,
+      destinationLat: destinationLat ?? this.destinationLat,
+      destinationLng: destinationLng ?? this.destinationLng,
       status: status ?? this.status,
       rejectionReason: rejectionReason ?? this.rejectionReason,
       createdAt: createdAt ?? this.createdAt,
@@ -191,6 +216,46 @@ class Task {
       assignedDriverName: assignedDriverName ?? this.assignedDriverName,
       suggestedDriverName: suggestedDriverName ?? this.suggestedDriverName,
       adminName: adminName ?? this.adminName,
+    );
+  }
+
+  /// Replaces the address coordinates verbatim (including clearing to null).
+  Task withAddressCoords({
+    required double? pickupLat,
+    required double? pickupLng,
+    required double? destinationLat,
+    required double? destinationLng,
+  }) {
+    return Task(
+      taskId: taskId,
+      adminId: adminId,
+      assignedDriverId: assignedDriverId,
+      suggestedDriverId: suggestedDriverId,
+      taskType: taskType,
+      itemName: itemName,
+      vehicleRequired: vehicleRequired,
+      itemSize: itemSize,
+      itemLengthCm: itemLengthCm,
+      itemWidthCm: itemWidthCm,
+      itemHeightCm: itemHeightCm,
+      licensePlate: licensePlate,
+      notes: notes,
+      pickupLocation: pickupLocation,
+      destinationLocation: destinationLocation,
+      pickupLat: pickupLat,
+      pickupLng: pickupLng,
+      destinationLat: destinationLat,
+      destinationLng: destinationLng,
+      status: status,
+      rejectionReason: rejectionReason,
+      createdAt: createdAt,
+      completedAt: completedAt,
+      updatedAt: updatedAt,
+      pickupEvidenceUrl: pickupEvidenceUrl,
+      deliveryEvidenceUrl: deliveryEvidenceUrl,
+      assignedDriverName: assignedDriverName,
+      suggestedDriverName: suggestedDriverName,
+      adminName: adminName,
     );
   }
 
@@ -211,6 +276,10 @@ class Task {
       notes: notes,
       pickupLocation: pickupLocation,
       destinationLocation: destinationLocation,
+      pickupLat: pickupLat,
+      pickupLng: pickupLng,
+      destinationLat: destinationLat,
+      destinationLng: destinationLng,
       status: status,
       rejectionReason: rejectionReason,
       createdAt: createdAt,

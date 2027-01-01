@@ -496,10 +496,10 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen> {
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'Peta belum bisa dibuka. Hubungi administrator aplikasi.',
-                style: TextStyle(fontSize: 14, color: Colors.grey[7]),
+                style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
@@ -539,10 +539,10 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen> {
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'Periksa koneksi internet dan konfigurasi Geoapify.',
-                style: TextStyle(fontSize: 14, color: Colors.grey[7]),
+                style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
@@ -607,14 +607,14 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen> {
           children: [
             CircleAvatar(
               radius: 16,
-              backgroundColor: isFresh ? Colors.green : Colors.orange,
+              backgroundColor: isFresh ? AppTheme.successColor : AppTheme.warningColor,
               child: Icon(
                 vehicleIconFor(driver?.vehicleType),
                 size: 18,
                 color: Colors.white,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -626,13 +626,13 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen> {
                         child: Text(
                           driverName,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: AppTheme.typeMeta,
                             fontWeight: FontWeight.w600,
                           ),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 4),
                       _FreshnessBadge(
                         isFresh: isFresh,
                         ageLabel: LocationFreshnessPolicy.describeAge(
@@ -646,7 +646,7 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen> {
                     driver == null
                         ? 'Update: ${AppTime.format(lastUpdate, 'HH:mm:ss')}'
                         : '${driver.vehicleType} • ${AppTime.format(lastUpdate, 'HH:mm:ss')}',
-                    style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -759,20 +759,20 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen> {
                             CircleAvatar(
                               radius: 12,
                               backgroundColor: isFresh
-                                  ? Colors.green
-                                  : Colors.orange,
+                                  ? AppTheme.successColor
+                                  : AppTheme.warningColor,
                               child: Icon(
                                 vehicleIconFor(driver?.vehicleType),
                                 size: 14,
                                 color: Colors.white,
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 driver?.name ?? _shortDriverId(driverId),
                                 style: const TextStyle(
-                                  fontSize: 13,
+                                  fontSize: AppTheme.typeMeta,
                                   fontWeight: FontWeight.w600,
                                 ),
                                 overflow: TextOverflow.ellipsis,
@@ -780,30 +780,21 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        if (driver != null)
-                          Text(
-                            driver.vehicleType,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: AppTheme.textMuted,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Row(
                           children: [
                             Icon(
                               isFresh ? Icons.circle : Icons.history_toggle_off,
                               size: 8,
-                              color: isFresh ? Colors.green : Colors.orange,
+                              color: isFresh ? AppTheme.successColor : AppTheme.warningColor,
                             ),
-                            const SizedBox(width: 3),
+                            const SizedBox(width: 4),
                             Expanded(
                               child: Text(
                                 isFresh ? 'Aktif' : 'Tidak ada update \u2022 $ageLabel',
                                 style: TextStyle(
-                                  fontSize: 14,
+                                  fontSize: AppTheme.typeMeta,
                                   fontWeight: FontWeight.w600,
                                   color: isFresh
                                       ? Colors.green[700]
@@ -814,11 +805,14 @@ class _AdminTrackingScreenState extends State<AdminTrackingScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Text(
-                          AppTime.format(lastUpdate, 'HH:mm:ss'),
-                          style: TextStyle(
-                            fontSize: 14,
+                          '${driver == null ? '' : '${driver.vehicleType} \u2022 '}'
+                          '${AppTime.format(lastUpdate, 'HH:mm:ss')}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: AppTheme.typeMeta,
                             color: AppTheme.textMuted,
                           ),
                         ),
@@ -847,7 +841,7 @@ class _FreshnessBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isFresh ? Colors.green : Colors.orange;
+    final color = isFresh ? AppTheme.successColor : AppTheme.warningColor;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(
@@ -857,7 +851,7 @@ class _FreshnessBadge extends StatelessWidget {
       child: Text(
         isFresh ? 'Aktif' : 'Tidak ada update \u2022 $ageLabel',
         style: TextStyle(
-          fontSize: 13,
+          fontSize: AppTheme.typeMeta,
           fontWeight: FontWeight.w600,
           color: isFresh ? Colors.green[800] : Colors.orange[900],
         ),

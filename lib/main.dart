@@ -31,6 +31,8 @@ import 'package:dispatch_tracking/features/drivers/presentation/driver_provider.
 import 'package:dispatch_tracking/features/tasks/presentation/task_provider.dart';
 import 'package:dispatch_tracking/features/history/presentation/history_provider.dart';
 import 'package:dispatch_tracking/features/tracking/presentation/tracking_provider.dart';
+import 'package:dispatch_tracking/features/vehicles/data/vehicle_plate_repository.dart';
+import 'package:dispatch_tracking/features/vehicles/presentation/vehicle_plate_provider.dart';
 
 // Screens
 import 'package:dispatch_tracking/features/auth/presentation/login_screen.dart';
@@ -81,6 +83,7 @@ class DispatchTrackingApp extends StatelessWidget {
     final taskRepository = TaskRepository();
     final historyRepository = HistoryRepository();
     final trackingRepository = TrackingRepository();
+    final vehiclePlateRepository = VehiclePlateRepository();
     final notificationService = NotificationService();
     final locationService = LocationService(
       trackingRepository: trackingRepository,
@@ -100,6 +103,7 @@ class DispatchTrackingApp extends StatelessWidget {
         Provider<LocationService>.value(value: locationService),
         Provider<GeocodingService>.value(value: geocodingService),
         Provider<RoutingService>.value(value: routingService),
+        Provider<VehiclePlateRepository>.value(value: vehiclePlateRepository),
 
         // Providers
         ChangeNotifierProvider(
@@ -116,6 +120,10 @@ class DispatchTrackingApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(
           create: (_) => HistoryProvider(historyRepository: historyRepository),
+        ),
+        ChangeNotifierProvider(
+          create: (_) =>
+              VehiclePlateProvider(repository: vehiclePlateRepository),
         ),
         ChangeNotifierProvider(
           create: (_) => TrackingProvider(
@@ -260,7 +268,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
               Icon(
                 Icons.local_shipping_rounded,
                 size: 64,
-                color: Color(0xFFFF8203),
+                color: AppTheme.brandOrange,
               ),
               SizedBox(height: 16),
               Text(
@@ -268,13 +276,13 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFFFF8203),
+                  color: AppTheme.brandOrange,
                 ),
               ),
-              SizedBox(height: 2),
+              SizedBox(height: 4),
               Text(
                 'by Bening',
-                style: TextStyle(fontSize: 13, color: Color(0xFFFF8203)),
+                style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.brandOrange),
               ),
               SizedBox(height: 24),
               CircularProgressIndicator(),

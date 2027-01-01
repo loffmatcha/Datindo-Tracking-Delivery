@@ -1,3 +1,4 @@
+import 'package:dispatch_tracking/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:dispatch_tracking/features/drivers/presentation/driver_provider.dart';
@@ -50,12 +51,12 @@ class EmptyStateWidget extends StatelessWidget {
               width: 96,
               height: 96,
               decoration: const BoxDecoration(
-                color: Color(0xFFFFE9D1),
+                color: AppTheme.primarySoft,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 48, color: const Color(0xFFB85600)),
+              child: Icon(icon, size: 48, color: AppTheme.primaryColor),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Text(
               title,
               style: Theme.of(context).textTheme.titleMedium,
@@ -66,7 +67,7 @@ class EmptyStateWidget extends StatelessWidget {
               Text(
                 subtitle!,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: const Color(0xFF5F5648),
+                      color: AppTheme.textMuted,
                     ),
                 textAlign: TextAlign.center,
               ),
@@ -149,7 +150,7 @@ class StatusBadge extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
           ],
           Flexible(
             child: Text(
@@ -189,7 +190,7 @@ Future<bool> showConfirmDialog(
         ElevatedButton(
           onPressed: () => Navigator.of(context).pop(true),
           style: isDanger
-              ? ElevatedButton.styleFrom(backgroundColor: Colors.red)
+              ? ElevatedButton.styleFrom(backgroundColor: AppTheme.errorColor)
               : null,
           child: Text(confirmText),
         ),
@@ -280,7 +281,7 @@ class DateFilterBar extends StatelessWidget {
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: Color(0xFF241400),
+            color: AppTheme.ink,
           ),
         ),
         selected: preset == key,
@@ -304,7 +305,7 @@ class DateFilterBar extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF241400),
+                  color: AppTheme.ink,
                 ),
               ),
               selected: preset == 'CUSTOM',

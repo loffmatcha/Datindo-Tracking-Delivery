@@ -364,7 +364,7 @@ class _HistoryCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     AppTime.format(entry.createdAt, 'dd MMM yyyy, HH:mm'),
-                    style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                   ),
                   Text(
                     'Tugas: ${_taskTitle(context)}'
@@ -501,7 +501,7 @@ class _DriverTaskHistoryCard extends StatelessWidget {
                                 size: 16,
                                 color: color,
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
                                   status.displayName,
@@ -520,7 +520,7 @@ class _DriverTaskHistoryCard extends StatelessWidget {
                           '$activityLabel • '
                           '${AppTime.format(latest.createdAt, 'dd MMM yyyy, HH:mm')}',
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: AppTheme.typeMeta,
                             color: AppTheme.textMuted,
                           ),
                         ),
@@ -589,14 +589,14 @@ class _HistoryTimelineTile extends StatelessWidget {
                 if (statusLine != null)
                   Text(
                     statusLine,
-                    style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                   ),
                 if (entry.reason != null && entry.reason!.trim().isNotEmpty)
                   Text(
                     entry.reason!.trim(),
-                    style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                   ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   AppTime.format(entry.createdAt, 'dd MMM yyyy, HH:mm'),
                   style: TextStyle(fontSize: 12, color: AppTheme.textMuted),

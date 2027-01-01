@@ -186,7 +186,7 @@ class _AdminTaskListScreenState extends State<AdminTaskListScreen> {
               const Text('Tugas'),
               Text(
                 syncLabel(tp.lastSyncAt),
-                style: TextStyle(fontSize: 13, color: AppTheme.ink.withValues(alpha: 0.75)),
+                style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.ink.withValues(alpha: 0.75)),
               ),
             ],
           ),
@@ -280,7 +280,7 @@ class _AdminTaskListScreenState extends State<AdminTaskListScreen> {
                             'Tugas selesai bisa dilihat lewat Filter > Selesai',
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
                         itemCount: visible.length,
                         itemBuilder: (context, index) =>
                             _TaskCard(task: visible[index]),
@@ -370,7 +370,7 @@ class _TaskCard extends StatelessWidget {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      'Driver: ${driverNameFor(context, task.assignedDriverId)}',
+                      'Driver: ${(task.assignedDriverName?.trim().isNotEmpty ?? false) ? task.assignedDriverName!.trim() : driverNameFor(context, task.assignedDriverId)}',
                       style: Theme.of(context).textTheme.bodyMedium,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -444,7 +444,7 @@ class _TaskCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
+                    color: AppTheme.warningSoft,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -460,7 +460,7 @@ class _TaskCard extends StatelessWidget {
                           'Ditolak driver: ${task.rejectionReason}',
                           style: TextStyle(
                             fontSize: 14,
-                            color: Colors.orange.shade800,
+                            color: AppTheme.warningFg,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

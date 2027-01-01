@@ -16,14 +16,15 @@ class AppTheme {
   AppTheme._();
 
   // ---- Brand ----
-  /// Sealpak brand orange.
-  static const Color brandOrange = Color(0xFFFF8203);
+  /// Brand primary fill (AppBar, main buttons). Text on it stays dark [ink]
+  /// because white on this amber-orange is too low-contrast.
+  static const Color brandOrange = Color(0xFFF97316);
 
   /// Text-safe deep orange (>= 4.5:1 on white, also OK with white text on it).
-  static const Color primaryColor = Color(0xFFB85600);
-  static const Color primaryLight = Color(0xFFFFB566);
-  static const Color primaryDark = Color(0xFF8A3F00);
-  static const Color primarySoft = Color(0xFFFFE9D1); // tinted backgrounds
+  static const Color primaryColor = Color(0xFFB34700);
+  static const Color primaryLight = Color(0xFFFFB37A);
+  static const Color primaryDark = Color(0xFF7A2F00);
+  static const Color primarySoft = Color(0xFFFFEBD6); // tinted backgrounds
 
   // ---- Logo palette ----
   static const Color logoRed = Color(0xFFED1D26);
@@ -51,6 +52,16 @@ class AppTheme {
   static const Color errorText = logoRedDark;
   static const Color warningColor = logoAmber;
   static const Color successColor = logoGreen;
+
+  // Semantic tints for banners/cards (background + readable foreground).
+  static const Color successSoft = Color(0xFFE8F5E4);
+  static const Color successFg = logoGreenDark;
+  static const Color warningSoft = Color(0xFFFFF1D6);
+  static const Color warningFg = Color(0xFF8A5600);
+  static const Color infoSoft = Color(0xFFE3F0FA);
+  static const Color infoFg = Color(0xFF1B5E8C);
+  static const Color dangerSoft = Color(0xFFFDE7E8);
+  static const Color dangerFg = logoRedDark;
 
   // ---- Status colors (fills / icons) ----
   static const Color pendingColor = logoAmber;
@@ -101,6 +112,14 @@ class AppTheme {
     }
   }
 
+  // ---- Type scale ----
+  // Five sizes only. Use these instead of ad-hoc fontSize literals.
+  static const double typeMeta = 12; // timestamps, helper text
+  static const double typeBody = 14; // regular body, labels
+  static const double typeBodyLg = 16; // card titles, buttons, inputs
+  static const double typeTitle = 20; // page/app titles
+  static const double typeDisplay = 24; // big numbers, hero titles
+
   // ---- Spacing / shape scale ----
   static const double space4 = 4;
   static const double space8 = 8;
@@ -113,6 +132,10 @@ class AppTheme {
   /// Minimum comfortable touch target (Material: 48dp).
   static const double minTouch = 48;
   static const double buttonHeight = 56;
+
+  // ---- Micro interaction timings ----
+  static const Duration motionFast = Duration(milliseconds: 120);
+  static const Duration motionNormal = Duration(milliseconds: 220);
 
   static ThemeData get lightTheme {
     final scheme =
@@ -154,15 +177,17 @@ class AppTheme {
       scaffoldBackgroundColor: background,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       textTheme: const TextTheme(
-        headlineSmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-        titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-        titleMedium: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-        titleSmall: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        bodyLarge: TextStyle(fontSize: 17, height: 1.35),
-        bodyMedium: TextStyle(fontSize: 16, height: 1.35),
-        bodySmall: TextStyle(fontSize: 14, height: 1.3),
-        labelLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        labelMedium: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        // Type scale: 24 / 20 / 16 / 14 / 12.
+        headlineSmall: TextStyle(fontSize: typeDisplay, fontWeight: FontWeight.w800),
+        titleLarge: TextStyle(fontSize: typeTitle, fontWeight: FontWeight.w700),
+        titleMedium: TextStyle(fontSize: typeBodyLg, fontWeight: FontWeight.w700),
+        titleSmall: TextStyle(fontSize: typeBodyLg, fontWeight: FontWeight.w700),
+        bodyLarge: TextStyle(fontSize: typeBodyLg, height: 1.35),
+        bodyMedium: TextStyle(fontSize: typeBody, height: 1.35),
+        bodySmall: TextStyle(fontSize: typeMeta, height: 1.3),
+        labelLarge: TextStyle(fontSize: typeBodyLg, fontWeight: FontWeight.w700),
+        labelMedium: TextStyle(fontSize: typeBody, fontWeight: FontWeight.w600),
+        labelSmall: TextStyle(fontSize: typeMeta, fontWeight: FontWeight.w600),
       ).apply(bodyColor: ink, displayColor: ink),
       appBarTheme: const AppBarTheme(
         centerTitle: true,
@@ -172,7 +197,7 @@ class AppTheme {
         foregroundColor: ink,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
-          fontSize: 20,
+          fontSize: typeTitle,
           fontWeight: FontWeight.w800,
           color: ink,
         ),
@@ -272,7 +297,7 @@ class AppTheme {
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (s) => TextStyle(
-            fontSize: 13,
+            fontSize: typeMeta,
             fontWeight: s.contains(WidgetState.selected)
                 ? FontWeight.w800
                 : FontWeight.w600,
@@ -307,7 +332,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        contentTextStyle: const TextStyle(fontSize: 15, color: Colors.white),
+        contentTextStyle: const TextStyle(fontSize: typeBody, color: Colors.white),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       dialogTheme: DialogThemeData(
@@ -315,11 +340,15 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         titleTextStyle: const TextStyle(
-          fontSize: 20,
+          fontSize: typeTitle,
           fontWeight: FontWeight.w800,
           color: ink,
         ),
-        contentTextStyle: const TextStyle(fontSize: 16, color: ink, height: 1.4),
+        contentTextStyle: const TextStyle(
+          fontSize: typeBodyLg,
+          color: ink,
+          height: 1.4,
+        ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.white,
@@ -337,6 +366,9 @@ class AppTheme {
         minVerticalPadding: 8,
         iconColor: primaryColor,
       ),
+      // Explicit type-scale mapping for commonly used small text widgets.
+      splashColor: primaryColor.withValues(alpha: 0.10),
+      highlightColor: primaryColor.withValues(alpha: 0.06),
     );
   }
 }

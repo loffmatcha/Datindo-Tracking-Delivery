@@ -4,6 +4,7 @@ import 'package:dispatch_tracking/features/evidence/presentation/evidence_queue_
 import 'package:dispatch_tracking/core/utils/sync_log.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:dispatch_tracking/features/auth/presentation/auth_provider.dart';
 import 'package:dispatch_tracking/features/tasks/presentation/task_provider.dart';
@@ -156,7 +157,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
               const Text('Tugas Saya'),
               Text(
                 syncLabel(tp.lastSyncAt),
-                style: TextStyle(fontSize: 13, color: AppTheme.ink.withValues(alpha: 0.75)),
+                style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.ink.withValues(alpha: 0.75)),
               ),
             ],
           ),
@@ -219,45 +220,50 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                       auth.userId,
                       silent: true,
                     );
+                    HapticFeedback.selectionClick();
                   },
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      // Welcome
+                      if (nextTask != null) ...[
+                        AnimatedSwitcher(
+                          duration: AppTheme.motionNormal,
+                          switchInCurve: Curves.easeOut,
+                          switchOutCurve: Curves.easeIn,
+                          child: _NextTaskCard(
+                            key: ValueKey<String>(
+                              '${nextTask.taskId}:${nextTask.status.name}',
+                            ),
+                            task: nextTask,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+
+                      // Welcome (secondary: after the main task card)
                       Card(
                         child: Padding(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(12),
                           child: Row(
                             children: [
                               CircleAvatar(
-                                radius: 24,
+                                radius: 18,
                                 backgroundColor: AppTheme.primaryColor,
                                 child: const Icon(
                                   Icons.person,
                                   color: Colors.white,
+                                  size: 20,
                                 ),
                               ),
-                              const SizedBox(width: 16),
+                              const SizedBox(width: 12),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Halo,',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    ),
-                                    Text(
-                                      auth.currentUser?.name ?? 'Driver',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                    ),
-                                  ],
+                                child: Text(
+                                  'Halo, ${auth.currentUser?.name ?? 'Driver'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall,
                                 ),
                               ),
                             ],
@@ -265,11 +271,6 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen>
                         ),
                       ),
                       const SizedBox(height: 16),
-
-                      if (nextTask != null) ...[
-                        _NextTaskCard(task: nextTask),
-                        const SizedBox(height: 16),
-                      ],
 
                       // Pending tasks (needs action)
                       if (pendingTasks.isNotEmpty) ...[
@@ -347,24 +348,24 @@ class _DriverTrackingBanner extends StatelessWidget {
     switch (state) {
       case LocationTrackingState.tracking:
         icon = Icons.location_on;
-        background = Colors.green.shade50;
-        foreground = Colors.green.shade800;
+        background = AppTheme.successSoft;
+        foreground = AppTheme.successFg;
         title = 'Lokasi Anda sedang dibagikan ke Admin';
         message = 'Berjalan selama Anda masuk ke aplikasi.';
       case LocationTrackingState.requestingPermission:
         icon = Icons.location_searching;
-        background = Colors.blue.shade50;
-        foreground = Colors.blue.shade800;
+        background = AppTheme.infoSoft;
+        foreground = AppTheme.infoFg;
         title = 'Meminta izin lokasi...';
       case LocationTrackingState.starting:
         icon = Icons.gps_fixed;
-        background = Colors.blue.shade50;
-        foreground = Colors.blue.shade800;
+        background = AppTheme.infoSoft;
+        foreground = AppTheme.infoFg;
         title = 'Menyiapkan berbagi lokasi...';
       case LocationTrackingState.permissionDenied:
         icon = Icons.location_off;
-        background = Colors.orange.shade50;
-        foreground = Colors.orange.shade900;
+        background = AppTheme.warningSoft;
+        foreground = AppTheme.warningFg;
         title = 'Izin lokasi belum diberikan';
         message = 'Admin tidak dapat melihat posisi Anda.';
         actionLabel = 'Izinkan';
@@ -373,8 +374,8 @@ class _DriverTrackingBanner extends StatelessWidget {
         };
       case LocationTrackingState.permissionDeniedForever:
         icon = Icons.location_disabled;
-        background = Colors.red.shade50;
-        foreground = Colors.red.shade800;
+        background = AppTheme.dangerSoft;
+        foreground = AppTheme.dangerFg;
         title = 'Izin lokasi diblokir';
         message = 'Aktifkan izin lokasi dari pengaturan aplikasi.';
         actionLabel = 'Buka Pengaturan';
@@ -383,8 +384,8 @@ class _DriverTrackingBanner extends StatelessWidget {
         };
       case LocationTrackingState.locationDisabled:
         icon = Icons.location_off;
-        background = Colors.orange.shade50;
-        foreground = Colors.orange.shade900;
+        background = AppTheme.warningSoft;
+        foreground = AppTheme.warningFg;
         title = 'GPS di HP Anda mati';
         message = 'Aktifkan GPS agar Admin dapat melihat posisi Anda.';
         actionLabel = 'Aktifkan';
@@ -393,8 +394,8 @@ class _DriverTrackingBanner extends StatelessWidget {
         };
       case LocationTrackingState.serviceError:
         icon = Icons.gps_off;
-        background = Colors.orange.shade50;
-        foreground = Colors.orange.shade900;
+        background = AppTheme.warningSoft;
+        foreground = AppTheme.warningFg;
         title = 'GPS belum bisa dipakai';
         message = tracking.locationError;
         actionLabel = 'Coba Lagi';
@@ -408,8 +409,8 @@ class _DriverTrackingBanner extends StatelessWidget {
         title = 'Menghentikan berbagi lokasi...';
       case LocationTrackingState.stopped:
         icon = Icons.location_off;
-        background = Colors.orange.shade50;
-        foreground = Colors.orange.shade900;
+        background = AppTheme.warningSoft;
+        foreground = AppTheme.warningFg;
         title = 'Lokasi Anda belum dibagikan';
         message = 'Admin tidak dapat melihat posisi Anda.';
         actionLabel = 'Nyalakan';
@@ -425,7 +426,7 @@ class _DriverTrackingBanner extends StatelessWidget {
         child: Row(
           children: [
             Icon(icon, size: 20, color: foreground),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -466,7 +467,7 @@ class _DriverTrackingBanner extends StatelessWidget {
 /// Big "what should I do now" card shown at the top of the driver home.
 class _NextTaskCard extends StatelessWidget {
   final Task task;
-  const _NextTaskCard({required this.task});
+  const _NextTaskCard({super.key, required this.task});
 
   String get _buttonLabel {
     switch (task.status) {
@@ -504,7 +505,7 @@ class _NextTaskCard extends StatelessWidget {
                       ? 'TUGAS BARU UNTUK ANDA'
                       : 'TUGAS SEKARANG',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppTheme.typeMeta,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5,
                     color: AppTheme.textMuted,
@@ -518,11 +519,11 @@ class _NextTaskCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Icon(vehicleIconFor(task.vehicleRequired), size: 26),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     task.displayTitle,
@@ -541,7 +542,7 @@ class _NextTaskCard extends StatelessWidget {
               label: 'Ambil di',
               value: task.pickupLocation,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             _AddressLine(
               icon: Icons.flag,
               label: 'Antar ke',
@@ -553,7 +554,10 @@ class _NextTaskCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => rejectTaskFlow(context, task),
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        rejectTaskFlow(context, task);
+                      },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppTheme.errorText,
                         side: const BorderSide(
@@ -568,9 +572,12 @@ class _NextTaskCard extends StatelessWidget {
                   Expanded(
                     flex: 2,
                     child: ElevatedButton(
-                      onPressed: () => acceptTaskFlow(context, task),
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                        acceptTaskFlow(context, task);
+                      },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.completedText,
+                        backgroundColor: AppTheme.primaryColor,
                         foregroundColor: Colors.white,
                       ),
                       child: const Text('Terima'),
@@ -637,7 +644,7 @@ class _AddressLine extends StatelessWidget {
                 TextSpan(text: value),
               ],
             ),
-            style: const TextStyle(fontSize: 17, height: 1.3),
+            style: const TextStyle(fontSize: AppTheme.typeBodyLg, height: 1.3),
           ),
         ),
       ],
@@ -818,7 +825,7 @@ class _DriverTaskCard extends StatelessWidget {
                       child: OutlinedButton(
                         onPressed: () => rejectTaskFlow(context, task),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red.shade800,
+                          foregroundColor: AppTheme.dangerFg,
                           minimumSize: const Size.fromHeight(48),
                         ),
                         child: const Text('Tolak'),
@@ -827,9 +834,12 @@ class _DriverTaskCard extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: ElevatedButton(
-                        onPressed: () => acceptTaskFlow(context, task),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          acceptTaskFlow(context, task);
+                        },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.completedText,
+                          backgroundColor: AppTheme.primaryColor,
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(48),
                         ),
@@ -903,7 +913,7 @@ class _DriverAccountTab extends StatelessWidget {
                 child: SwitchListTile(
                   title: const Text(
                     'Siap menerima tugas',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: AppTheme.typeBodyLg, fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
                     isOnline
@@ -920,7 +930,7 @@ class _DriverAccountTab extends StatelessWidget {
                           content: Text(
                             'Status belum tersimpan. Periksa sinyal Anda lalu coba lagi.',
                           ),
-                          backgroundColor: Colors.red,
+                          backgroundColor: AppTheme.errorColor,
                         ),
                       );
                     }
@@ -936,7 +946,7 @@ class _DriverAccountTab extends StatelessWidget {
             icon: const Icon(Icons.logout),
             label: const Text('Keluar dari Akun'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.red.shade800,
+              foregroundColor: AppTheme.dangerFg,
               minimumSize: const Size.fromHeight(52),
             ),
             onPressed: () async {

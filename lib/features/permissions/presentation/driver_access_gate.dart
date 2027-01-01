@@ -143,7 +143,7 @@ class _DriverAccessGateState extends State<DriverAccessGate>
                           'dan koordinasi kerja berjalan lancar.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 15,
+                            fontSize: AppTheme.typeBody,
                             height: 1.35,
                             color: AppTheme.ink.withValues(alpha: 0.8),
                           ),
@@ -193,7 +193,7 @@ class _DriverAccessGateState extends State<DriverAccessGate>
                                   )
                                 : null,
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           _RequiredCard(
                             icon: Icons.notifications_active_outlined,
                             title: 'Notifikasi (Wajib)',
@@ -215,7 +215,7 @@ class _DriverAccessGateState extends State<DriverAccessGate>
                               }
                             }),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           _RequiredCard(
                             icon: Icons.battery_charging_full_outlined,
                             title: 'Baterai (Wajib)',
@@ -238,7 +238,7 @@ class _DriverAccessGateState extends State<DriverAccessGate>
                                         .requestBatteryOptimizationExemption,
                                   ),
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           _AutostartCard(
                             busy: _busy,
                             onPressed: () => _run(
@@ -266,7 +266,7 @@ class _DriverAccessGateState extends State<DriverAccessGate>
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2.5),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Text(
                       _busyLabel ?? 'Memproses...',
                       style: const TextStyle(color: AppTheme.textMuted),
@@ -290,19 +290,19 @@ class _EducationCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       color: AppTheme.primarySoft,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
             Text(
               'Perlu diketahui',
               style: TextStyle(
-                fontSize: 15,
+                fontSize: AppTheme.typeBody,
                 fontWeight: FontWeight.bold,
                 color: AppTheme.ink,
               ),
             ),
-            SizedBox(height: 6),
+            SizedBox(height: 4),
             _Bullet(
               'Aplikasi tetap berjalan meskipun ditutup dari daftar '
               'aplikasi.',
@@ -371,11 +371,22 @@ class _RequiredCard extends StatelessWidget {
         ? ('Aktif', AppTheme.successColor, Icons.check_circle)
         : state == AppPermissionState.permanentlyDenied
         ? ('Diblokir', AppTheme.errorColor, Icons.block)
-        : ('Belum aktif', Colors.orange.shade800, Icons.error_outline);
+        : ('Belum aktif', AppTheme.warningFg, Icons.error_outline);
     return Card(
       margin: EdgeInsets.zero,
+      elevation: granted ? 0 : 2,
+      color: granted ? Colors.white : AppTheme.warningSoft.withValues(alpha: 0.45),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: granted
+              ? AppTheme.outline
+              : statusColor.withValues(alpha: 0.55),
+          width: granted ? 1 : 1.5,
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -386,10 +397,14 @@ class _RequiredCard extends StatelessWidget {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryColor.withValues(alpha: 0.12),
+                    color: (granted ? AppTheme.successColor : AppTheme.primaryColor)
+                        .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: AppTheme.primaryColor),
+                  child: Icon(
+                    icon,
+                    color: granted ? AppTheme.successColor : AppTheme.primaryColor,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -399,16 +414,16 @@ class _RequiredCard extends StatelessWidget {
                       Text(
                         title,
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: AppTheme.typeBody,
                           fontWeight: FontWeight.bold,
                           color: AppTheme.ink,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         description,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: AppTheme.typeMeta,
                           height: 1.3,
                           color: AppTheme.textMuted,
                         ),
@@ -421,7 +436,7 @@ class _RequiredCard extends StatelessWidget {
                           Text(
                             statusLabel,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: AppTheme.typeMeta,
                               fontWeight: FontWeight.w700,
                               color: statusColor,
                             ),
@@ -462,19 +477,19 @@ class _GpsOffRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.orange.shade50,
+        color: AppTheme.warningSoft,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          Icon(Icons.location_off, color: Colors.orange.shade800, size: 20),
+          Icon(Icons.location_off, color: AppTheme.warningFg, size: 20),
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
               'Lokasi HP sedang nonaktif. Aktifkan agar pelacakan berjalan.',
-              style: TextStyle(fontSize: 13),
+              style: TextStyle(fontSize: AppTheme.typeMeta),
             ),
           ),
           TextButton(
@@ -498,7 +513,7 @@ class _AutostartCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -510,7 +525,7 @@ class _AutostartCard extends StatelessWidget {
                   child: Text(
                     'Autostart (disarankan)',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: AppTheme.typeBody,
                       fontWeight: FontWeight.bold,
                       color: AppTheme.ink,
                     ),
@@ -518,10 +533,10 @@ class _AutostartCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             const Text(
               'Disarankan untuk HP Xiaomi, Realme, OPPO, Vivo.',
-              style: TextStyle(fontSize: 13, height: 1.3, color: AppTheme.textMuted),
+              style: TextStyle(fontSize: AppTheme.typeMeta, height: 1.3, color: AppTheme.textMuted),
             ),
             const SizedBox(height: 8),
             SizedBox(

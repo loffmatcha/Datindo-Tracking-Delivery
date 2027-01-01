@@ -452,6 +452,10 @@ class TaskProvider extends ChangeNotifier {
     double? itemWidthCm,
     double? itemHeightCm,
     String? notes,
+    double? pickupLat,
+    double? pickupLng,
+    double? destinationLat,
+    double? destinationLng,
   }) async {
     _setActionLoading(true);
     _actionError = null;
@@ -469,6 +473,10 @@ class TaskProvider extends ChangeNotifier {
       itemWidthCm: itemWidthCm,
       itemHeightCm: itemHeightCm,
       notes: notes,
+      pickupLat: pickupLat,
+      pickupLng: pickupLng,
+      destinationLat: destinationLat,
+      destinationLng: destinationLng,
     );
 
     _setActionLoading(false);
@@ -500,6 +508,10 @@ class TaskProvider extends ChangeNotifier {
     double? itemWidthCm,
     double? itemHeightCm,
     String? notes,
+    double? pickupLat,
+    double? pickupLng,
+    double? destinationLat,
+    double? destinationLng,
   }) {
     return _mutate(
       () => _taskRepository.updateTaskDetails(
@@ -515,6 +527,10 @@ class TaskProvider extends ChangeNotifier {
         itemWidthCm: itemWidthCm,
         itemHeightCm: itemHeightCm,
         notes: notes,
+        pickupLat: pickupLat,
+        pickupLng: pickupLng,
+        destinationLat: destinationLat,
+        destinationLng: destinationLng,
       ),
       fallback: 'Gagal menyimpan perubahan tugas.',
     );

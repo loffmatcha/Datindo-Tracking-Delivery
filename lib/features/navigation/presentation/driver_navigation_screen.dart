@@ -722,7 +722,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
         ? AppTheme.errorColor
         : nav.follow
         ? AppTheme.primaryColor
-        : Colors.orange.shade800;
+        : AppTheme.warningFg;
 
     return Align(
       alignment: Alignment.topLeft,
@@ -743,12 +743,12 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                 size: 16,
                 color: color,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               Flexible(
                 child: Text(
                   label,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppTheme.typeMeta,
                     color: color,
                     fontWeight: FontWeight.w600,
                   ),
@@ -803,7 +803,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                   ),
                   Text(
                     'Profil ${nav.profile.label}',
-                    style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                   ),
                 ],
               ),
@@ -826,7 +826,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                   if (selection.isNotEmpty) nav.setTarget(selection.first);
                 },
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               _buildAddressRow(nav),
               if (nav.isGeocoding) ...[
                 const SizedBox(height: 8),
@@ -834,7 +834,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                 const SizedBox(height: 4),
                 Text(
                   'Mencari koordinat alamat...',
-                  style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                 ),
               ],
               if (route != null) ...[
@@ -847,7 +847,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                 const SizedBox(height: 4),
                 Text(
                   'Menghitung rute...',
-                  style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                 ),
               ],
               if (addressError != null) ...[
@@ -887,7 +887,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                     Expanded(
                       child: Text(
                         'Menunggu lokasi driver. Pastikan izin lokasi aktif.',
-                        style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                        style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                       ),
                     ),
                   ],
@@ -897,7 +897,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
               Text(
                 'Perkiraan rute Geoapify. Tidak memakai lalu lintas langsung '
                 'dan tidak memberikan navigasi belok demi belok.',
-                style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
               ),
             ],
           ),
@@ -928,14 +928,14 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
             children: [
               Text(
                 raw.isEmpty ? 'Alamat belum diisi pada tugas.' : raw,
-                style: const TextStyle(fontSize: 13),
+                style: const TextStyle(fontSize: AppTheme.typeMeta),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               if (formatted != null && formatted != raw)
                 Text(
                   'Terdeteksi: $formatted',
-                  style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -943,10 +943,10 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                 Text(
                   'Keyakinan lokasi ${(place.confidence * 100).round()}%',
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: AppTheme.typeMeta,
                     color: place.isReliable
                         ? AppTheme.successColor
-                        : Colors.orange.shade800,
+                        : AppTheme.warningFg,
                   ),
                 ),
             ],
@@ -965,7 +965,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
         child: Row(
           children: [
             const Icon(Icons.alt_route, color: AppTheme.primaryColor),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -981,7 +981,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                   Text(
                     'Perkiraan tiba '
                     '${formatEtaClock(nav.clockNow, route.duration)}',
-                    style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                    style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                   ),
                 ],
               ),
@@ -1007,8 +1007,8 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
       child: Row(
         children: [
           const Icon(Icons.error_outline, size: 16, color: AppTheme.errorColor),
-          const SizedBox(width: 6),
-          Expanded(child: Text(message, style: const TextStyle(fontSize: 13))),
+          const SizedBox(width: 4),
+          Expanded(child: Text(message, style: const TextStyle(fontSize: AppTheme.typeMeta))),
           TextButton(onPressed: onRetry, child: const Text('Coba Lagi')),
         ],
       ),
@@ -1036,10 +1036,10 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'Hubungi administrator aplikasi untuk mengaktifkannya.',
-                style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                 textAlign: TextAlign.center,
               ),
               if (nav != null && nav.activeAddress.isNotEmpty) ...[
@@ -1047,7 +1047,7 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                 Text(
                   'Alamat ${nav.target.label.toLowerCase()}: '
                   '${nav.activeAddress}',
-                  style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -1078,10 +1078,10 @@ class _DriverNavigationScreenState extends State<DriverNavigationScreen>
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'Periksa koneksi internet dan konfigurasi Geoapify.',
-                style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),

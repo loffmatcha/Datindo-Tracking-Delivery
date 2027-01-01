@@ -6,7 +6,10 @@ import 'package:dispatch_tracking/core/utils/vehicle_icons.dart';
 import 'package:dispatch_tracking/core/utils/widgets.dart';
 import 'package:dispatch_tracking/core/utils/responsive.dart';
 import 'package:dispatch_tracking/features/tasks/domain/task_model.dart';
+import 'package:dispatch_tracking/features/tasks/presentation/map_location_picker_screen.dart';
 import 'package:dispatch_tracking/features/tasks/presentation/task_provider.dart';
+import 'package:dispatch_tracking/features/vehicles/presentation/vehicle_plate_provider.dart';
+import 'package:dispatch_tracking/app/theme/app_theme.dart';
 
 /// Edit task screen (Admin only).
 ///
@@ -27,7 +30,7 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
   late String _vehicle;
   late String _itemSize;
   late final TextEditingController _itemName;
-  late final TextEditingController _plate;
+  String? _selectedPlate;
   late final TextEditingController _length;
   late final TextEditingController _width;
   late final TextEditingController _height;
@@ -35,6 +38,11 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
   late final TextEditingController _destination;
   late final TextEditingController _notes;
   late final Map<String, String> _initial;
+  double? _pickupLat;
+  double? _pickupLng;
+  double? _destinationLat;
+  double? _destinationLng;
+  bool _updatingFromMap = false;
 
   static String _num(double? v) {
     if (v == null) return '';
@@ -49,20 +57,42 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
     _vehicle = t.vehicleRequired;
     _itemSize = t.itemSize;
     _itemName = TextEditingController(text: t.itemName ?? '');
-    _plate = TextEditingController(text: t.licensePlate ?? '');
     _length = TextEditingController(text: _num(t.itemLengthCm));
     _width = TextEditingController(text: _num(t.itemWidthCm));
     _height = TextEditingController(text: _num(t.itemHeightCm));
     _pickup = TextEditingController(text: t.pickupLocation);
     _destination = TextEditingController(text: t.destinationLocation);
     _notes = TextEditingController(text: t.notes ?? '');
+    _pickupLat = t.pickupLat;
+    _pickupLng = t.pickupLng;
+    _destinationLat = t.destinationLat;
+    _destinationLng = t.destinationLng;
     _initial = _snapshot();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadPlates();
+    });
+  }
+
+  Future<void> _loadPlates() async {
+    final provider = context.read<VehiclePlateProvider>();
+    await provider.listenToPlates();
+    if (!mounted) return;
+    final current = TaskInputRules.normalizePlate(
+      widget.task.licensePlate ?? '',
+    );
+    final exists = current.isNotEmpty &&
+        provider.activePlates.any((p) => p.plateNumber == current);
+    if (exists) {
+      setState(() {
+        _selectedPlate = current;
+        _initial['plate'] = current;
+      });
+    }
   }
 
   @override
   void dispose() {
     _itemName.dispose();
-    _plate.dispose();
     _length.dispose();
     _width.dispose();
     _height.dispose();
@@ -77,7 +107,7 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
     'vehicle': _vehicle,
     'size': _itemSize,
     'name': _itemName.text.trim(),
-    'plate': TaskInputRules.normalizePlate(_plate.text),
+    'plate': TaskInputRules.normalizePlate(_selectedPlate ?? ''),
     'l': _length.text.trim(),
     'w': _width.text.trim(),
     'h': _height.text.trim(),
@@ -88,7 +118,95 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
 
   bool get _isDirty {
     final now = _snapshot();
-    return _initial.keys.any((k) => _initial[k] != now[k]);
+    return _initial.keys.any((k) => _initial[k] != now[k]) ||
+        _pickupLat != widget.task.pickupLat ||
+        _pickupLng != widget.task.pickupLng ||
+        _destinationLat != widget.task.destinationLat ||
+        _destinationLng != widget.task.destinationLng;
+  }
+
+  Future<void> _pickMapLocation({required bool pickup}) async {
+    final picked = await Navigator.of(context).push<PickedMapLocation>(
+      MaterialPageRoute(
+        builder: (_) => MapLocationPickerScreen(
+          title: pickup ? 'Pilih Lokasi Pengambilan' : 'Pilih Lokasi Tujuan',
+          initialAddress: pickup ? _pickup.text : _destination.text,
+          initialLatitude: pickup ? _pickupLat : _destinationLat,
+          initialLongitude: pickup ? _pickupLng : _destinationLng,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _updatingFromMap = true;
+      if (pickup) {
+        _pickup.text = picked.address;
+        _pickupLat = picked.latitude;
+        _pickupLng = picked.longitude;
+      } else {
+        _destination.text = picked.address;
+        _destinationLat = picked.latitude;
+        _destinationLng = picked.longitude;
+      }
+      _updatingFromMap = false;
+    });
+  }
+
+  Widget _addressField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    required String emptyMessage,
+    required bool pickup,
+    required double? lat,
+    required double? lng,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          controller: controller,
+          onChanged: (_) {
+            if (_updatingFromMap) return;
+            if (pickup && (_pickupLat != null || _pickupLng != null)) {
+              setState(() {
+                _pickupLat = null;
+                _pickupLng = null;
+              });
+            } else if (!pickup &&
+                (_destinationLat != null || _destinationLng != null)) {
+              setState(() {
+                _destinationLat = null;
+                _destinationLng = null;
+              });
+            }
+          },
+          decoration: InputDecoration(
+            labelText: label,
+            helperText: 'Tulis manual atau pilih titik di peta',
+            prefixIcon: Icon(icon),
+          ),
+          validator: (v) =>
+              v == null || v.trim().isEmpty ? emptyMessage : null,
+        ),
+        if (lat != null && lng != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 12),
+            child: Text(
+              'Titik peta: ${lat.toStringAsFixed(6)}, ${lng.toStringAsFixed(6)}',
+              style: const TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: () => _pickMapLocation(pickup: pickup),
+            icon: const Icon(Icons.map_outlined, size: 18),
+            label: const Text('Pilih di Peta'),
+          ),
+        ),
+      ],
+    );
   }
 
   bool get _hasAnyDimension => TaskInputRules.hasAnyDimension([
@@ -120,11 +238,15 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
       itemSize: _itemSize,
       pickupLocation: _pickup.text.trim(),
       destinationLocation: _destination.text.trim(),
-      licensePlate: TaskInputRules.normalizePlate(_plate.text),
+      licensePlate: TaskInputRules.normalizePlate(_selectedPlate ?? ''),
       itemLengthCm: TaskInputRules.parseDimensionCm(_length.text),
       itemWidthCm: TaskInputRules.parseDimensionCm(_width.text),
       itemHeightCm: TaskInputRules.parseDimensionCm(_height.text),
       notes: _notes.text.trim(),
+      pickupLat: _pickupLat,
+      pickupLng: _pickupLng,
+      destinationLat: _destinationLat,
+      destinationLng: _destinationLng,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -134,7 +256,7 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
               ? 'Perubahan tugas disimpan.'
               : provider.actionError ?? 'Gagal menyimpan perubahan tugas.',
         ),
-        backgroundColor: ok ? Colors.green : Colors.red,
+        backgroundColor: ok ? AppTheme.successColor : AppTheme.errorColor,
       ),
     );
     if (ok) Navigator.of(context).pop(true);
@@ -272,40 +394,66 @@ class _EditTaskScreenState extends State<EditTaskScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _plate,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Plat Nomor Kendaraan',
-                    helperText: 'Contoh: B 1234 XYZ',
-                    prefixIcon: Icon(Icons.confirmation_number_outlined),
-                  ),
-                  validator: TaskInputRules.validatePlate,
+                Consumer<VehiclePlateProvider>(
+                  builder: (context, plateProvider, _) {
+                    if (plateProvider.isLoading &&
+                        plateProvider.plates.isEmpty) {
+                      return const LinearProgressIndicator();
+                    }
+                    final plates = plateProvider.activePlates;
+                    final selected = plates.any(
+                      (p) => p.plateNumber == _selectedPlate,
+                    )
+                        ? _selectedPlate
+                        : null;
+                    return DropdownButtonFormField<String>(
+                      value: selected,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: 'Plat Nomor Kendaraan',
+                        helperText: plates.isEmpty
+                            ? 'Belum ada plat aktif. Tambahkan di Master Plat Nomor.'
+                            : 'Pilih dari master plat nomor',
+                        prefixIcon: const Icon(
+                          Icons.confirmation_number_outlined,
+                        ),
+                      ),
+                      items: plates
+                          .map(
+                            (p) => DropdownMenuItem(
+                              value: p.plateNumber,
+                              child: Text(
+                                '${p.plateNumber} • ${p.vehicleType ?? '-'}',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _selectedPlate = v),
+                      validator: (v) => v == null ? 'Pilih plat nomor.' : null,
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 _section(context, 'Lokasi'),
-                TextFormField(
+                _addressField(
                   controller: _pickup,
-                  decoration: const InputDecoration(
-                    labelText: 'Alamat Ambil Barang',
-                    helperText: 'Tulis lengkap: jalan, nomor, kota',
-                    prefixIcon: Icon(Icons.location_on),
-                  ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Lokasi pengambilan wajib diisi.'
-                      : null,
+                  label: 'Alamat Ambil Barang',
+                  icon: Icons.location_on,
+                  emptyMessage: 'Lokasi pengambilan wajib diisi.',
+                  pickup: true,
+                  lat: _pickupLat,
+                  lng: _pickupLng,
                 ),
-                const SizedBox(height: 16),
-                TextFormField(
+                const SizedBox(height: 8),
+                _addressField(
                   controller: _destination,
-                  decoration: const InputDecoration(
-                    labelText: 'Alamat Tujuan',
-                    helperText: 'Tulis lengkap: jalan, nomor, kota',
-                    prefixIcon: Icon(Icons.flag),
-                  ),
-                  validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Lokasi tujuan wajib diisi.'
-                      : null,
+                  label: 'Alamat Tujuan',
+                  icon: Icons.flag,
+                  emptyMessage: 'Lokasi tujuan wajib diisi.',
+                  pickup: false,
+                  lat: _destinationLat,
+                  lng: _destinationLng,
                 ),
                 const SizedBox(height: 16),
 

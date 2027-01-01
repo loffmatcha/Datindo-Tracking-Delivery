@@ -49,7 +49,7 @@ class DriverListScreen extends StatelessWidget {
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
             itemCount: driverProvider.drivers.length,
             itemBuilder: (context, index) {
               final driver = driverProvider.drivers[index];

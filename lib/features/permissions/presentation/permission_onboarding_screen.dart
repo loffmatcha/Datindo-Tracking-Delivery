@@ -124,12 +124,12 @@ class _PermissionOnboardingScreenState extends State<PermissionOnboardingScreen>
                           'Tiga izin singkat agar aplikasi siap digunakan.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 15,
+                            fontSize: AppTheme.typeBody,
                             height: 1.35,
                             color: AppTheme.ink.withValues(alpha: 0.8),
                           ),
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         if (snapshot == null)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 32),
@@ -143,7 +143,7 @@ class _PermissionOnboardingScreenState extends State<PermissionOnboardingScreen>
                                 'Untuk menerima penugasan dan pemberitahuan.',
                             state: snapshot.notification,
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           _PermissionCard(
                             icon: Icons.camera_alt_outlined,
                             title: 'Kamera',
@@ -152,7 +152,7 @@ class _PermissionOnboardingScreenState extends State<PermissionOnboardingScreen>
                                 'terima.',
                             state: snapshot.camera,
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           _PermissionCard(
                             icon: Icons.location_on_outlined,
                             title: 'Lokasi',
@@ -281,7 +281,7 @@ class _PermissionCard extends StatelessWidget {
       ),
       AppPermissionState.denied => (
         'Belum diizinkan',
-        Colors.orange.shade800,
+        AppTheme.warningFg,
         Icons.error_outline,
       ),
       AppPermissionState.permanentlyDenied => (
@@ -299,7 +299,7 @@ class _PermissionCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -328,16 +328,16 @@ class _PermissionCard extends StatelessWidget {
                           color: AppTheme.ink,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
                         description,
                         style: const TextStyle(
-                          fontSize: 13,
+                          fontSize: AppTheme.typeMeta,
                           height: 1.3,
                           color: AppTheme.textMuted,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Row(
                         children: [
                           Icon(statusIcon, size: 16, color: color),
@@ -346,7 +346,7 @@ class _PermissionCard extends StatelessWidget {
                             child: Text(
                               label,
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: AppTheme.typeMeta,
                                 fontWeight: FontWeight.w700,
                                 color: color,
                               ),
@@ -379,19 +379,19 @@ class _GpsOffNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.orange.shade50,
+        color: AppTheme.warningSoft,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         children: [
-          Icon(Icons.location_off, color: Colors.orange.shade800, size: 20),
+          Icon(Icons.location_off, color: AppTheme.warningFg, size: 20),
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
               'Lokasi HP sedang nonaktif. Aktifkan agar pelacakan berjalan.',
-              style: TextStyle(fontSize: 13, color: Colors.black87),
+              style: TextStyle(fontSize: AppTheme.typeMeta, color: Colors.black87),
             ),
           ),
           TextButton(

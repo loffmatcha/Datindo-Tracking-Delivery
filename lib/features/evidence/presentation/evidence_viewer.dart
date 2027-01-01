@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:dispatch_tracking/app/theme/app_theme.dart';
 
 /// Clickable evidence thumbnail backed by a short-lived signed URL.
 ///
@@ -78,7 +79,7 @@ class _EvidenceThumbnailState extends State<EvidenceThumbnail> {
         children: [
           Text(
             widget.label,
-            style: TextStyle(color: Colors.grey[600], fontSize: 13),
+            style: TextStyle(color: Colors.grey[600], fontSize: AppTheme.typeMeta),
           ),
           const SizedBox(height: 8),
           FutureBuilder<String?>(
@@ -122,7 +123,7 @@ class _EvidenceThumbnailState extends State<EvidenceThumbnail> {
           const SizedBox(height: 4),
           Text(
             'Ketuk untuk memperbesar',
-            style: TextStyle(fontSize: 14, color: Colors.grey[7]),
+            style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
           ),
         ],
       ),
@@ -146,11 +147,11 @@ class _EvidenceThumbnailState extends State<EvidenceThumbnail> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.broken_image, color: Colors.grey),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             const Text(
               'Bukti tidak dapat dimuat.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: Colors.grey),
+              style: TextStyle(fontSize: AppTheme.typeMeta, color: Colors.grey),
             ),
             TextButton.icon(
               onPressed: _retry,
@@ -236,6 +237,30 @@ class _EvidenceViewerPageState extends State<EvidenceViewerPage> {
       ),
       body: Column(
         children: [
+          Container(
+            width: double.infinity,
+            color: Colors.black,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Task: ${widget.taskId}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                Text(
+                  'Tipe: ${widget.evidenceType}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                Text(
+                  'Path: ${widget.storagePath}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
           Expanded(
             child: _error != null
                 ? _buildError()
@@ -291,7 +316,7 @@ class _EvidenceViewerPageState extends State<EvidenceViewerPage> {
             Text(
               _error ?? 'Periksa koneksi atau sesi Anda.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white54, fontSize: 13),
+              style: const TextStyle(color: Colors.white54, fontSize: AppTheme.typeMeta),
             ),
             const SizedBox(height: 12),
             ElevatedButton.icon(

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:dispatch_tracking/core/utils/app_time.dart';
@@ -130,8 +131,18 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 _StepProgress(status: task.status),
                 const SizedBox(height: 12),
 
-                // Status card
-                _StatusCard(task: task),
+                // Status card (animated when the status changes)
+                AnimatedSwitcher(
+                  duration: AppTheme.motionNormal,
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  child: _StatusCard(
+                    key: ValueKey<String>(
+                      '${task.taskId}:${task.status.name}',
+                    ),
+                    task: task,
+                  ),
+                ),
                 const SizedBox(height: 16),
 
                 // Task info card. Admin and finished tasks see everything;
@@ -218,7 +229,7 @@ class _StepProgress extends StatelessWidget {
                           : Text(
                               '${i + 1}',
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: AppTheme.typeMeta,
                                 fontWeight: FontWeight.bold,
                                 color: i == done ? Colors.white : AppTheme.textMuted,
                               ),
@@ -228,7 +239,7 @@ class _StepProgress extends StatelessWidget {
                     Text(
                       _labels[i],
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: AppTheme.typeMeta,
                         fontWeight: i == done ? FontWeight.bold : FontWeight.normal,
                         color: i <= done ? Colors.black87 : AppTheme.textMuted,
                       ),
@@ -246,7 +257,7 @@ class _StepProgress extends StatelessWidget {
 
 class _StatusCard extends StatelessWidget {
   final Task task;
-  const _StatusCard({required this.task});
+  const _StatusCard({super.key, required this.task});
 
   @override
   Widget build(BuildContext context) {
@@ -279,8 +290,8 @@ class _StatusCard extends StatelessWidget {
                   ),
                   Text(
                     task.status.displayName,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
                       color: AppTheme.statusColor(task.status.name),
                     ),
                   ),
@@ -336,7 +347,9 @@ class _TaskInfoCard extends StatelessWidget {
             ),
             _InfoRow(
               label: 'Driver',
-              value: driverNameFor(context, task.assignedDriverId),
+              value: (task.assignedDriverName?.trim().isNotEmpty ?? false)
+                  ? task.assignedDriverName!.trim()
+                  : driverNameFor(context, task.assignedDriverId),
               icon: Icons.person_outline,
             ),
             _InfoRow(
@@ -436,7 +449,7 @@ class _NoteBox extends StatelessWidget {
             size: 22,
             color: AppTheme.ink,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,7 +462,7 @@ class _NoteBox extends StatelessWidget {
                     color: AppTheme.ink,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(text, style: const TextStyle(fontSize: 16)),
               ],
             ),
@@ -547,7 +560,7 @@ class _ActiveTripCard extends StatelessWidget {
                   color: color,
                   size: 22,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     toPickup
@@ -572,7 +585,7 @@ class _ActiveTripCard extends StatelessWidget {
                 Row(
                   children: [
                     Icon(vehicleIconFor(task.vehicleRequired), size: 26),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         task.displayTitle,
@@ -598,7 +611,7 @@ class _ActiveTripCard extends StatelessWidget {
                 ),
                 _RouteStop(
                   icon: Icons.location_on,
-                  color: toPickup ? AppTheme.textMuted : Colors.red.shade700,
+                  color: toPickup ? AppTheme.textMuted : AppTheme.dangerFg,
                   label: 'Tujuan',
                   address: task.destinationLocation,
                   active: !toPickup,
@@ -684,7 +697,7 @@ class _RouteStop extends StatelessWidget {
             width: 28,
             child: Column(
               children: [
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Icon(done ? Icons.check_circle : icon, size: 20, color: color),
                 if (!isLast)
                   Expanded(
@@ -707,12 +720,12 @@ class _RouteStop extends StatelessWidget {
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: AppTheme.typeMeta,
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textMuted,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
                     address,
                     style: TextStyle(
@@ -749,11 +762,11 @@ class _InfoChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 16, color: AppTheme.textMuted),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           Flexible(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: AppTheme.typeMeta, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -849,10 +862,10 @@ class _EvidencePreviewDialog extends StatelessWidget {
                         'dicatat di foto.',
               style: TextStyle(fontSize: 14, color: AppTheme.textMuted),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               'Watermark permanen akan ditambahkan ke gambar sebelum diunggah.',
-              style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+              style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
             ),
           ],
         ),
@@ -910,7 +923,7 @@ class _EvidenceQueueCard extends StatelessWidget {
                 Text(
                   'Foto yang belum terkirim aman di HP Anda dan dikirim '
                   'otomatis saat ada sinyal. Anda tidak perlu mengambil ulang.',
-                  style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                 ),
               ],
             ),
@@ -973,13 +986,13 @@ class _EvidenceQueueTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             _metadataSummary(item),
-            style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+            style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
           ),
           if (item.lastError != null && item.lastError!.isNotEmpty) ...[
-            const SizedBox(height: 3),
-            Text(item.lastError!, style: TextStyle(fontSize: 13, color: color)),
+            const SizedBox(height: 4),
+            Text(item.lastError!, style: TextStyle(fontSize: AppTheme.typeMeta, color: color)),
           ],
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Row(
             children: [
               Text(
@@ -1029,15 +1042,15 @@ class _EvidenceQueueTile extends StatelessWidget {
 Color _queueColor(EvidenceQueueStatus status) {
   switch (status) {
     case EvidenceQueueStatus.completed:
-      return Colors.green.shade700;
+      return AppTheme.successFg;
     case EvidenceQueueStatus.conflict:
     case EvidenceQueueStatus.permanentError:
-      return Colors.red.shade700;
+      return AppTheme.dangerFg;
     case EvidenceQueueStatus.retryableError:
-      return Colors.orange.shade800;
+      return AppTheme.warningFg;
     case EvidenceQueueStatus.uploading:
     case EvidenceQueueStatus.verifying:
-      return Colors.blue.shade700;
+      return AppTheme.infoFg;
     case EvidenceQueueStatus.uploaded:
     case EvidenceQueueStatus.pendingCommit:
       return Colors.teal.shade700;
@@ -1118,7 +1131,7 @@ class _RejectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.orange.shade50,
+      color: AppTheme.warningSoft,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -1140,7 +1153,7 @@ class _RejectionCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               'Alasan driver menolak: ${task.rejectionReason ?? "-"}',
-              style: const TextStyle(fontSize: 15),
+              style: const TextStyle(fontSize: AppTheme.typeBody),
             ),
             if (isAdmin && task.hasSuggestedDriver)
               Text(
@@ -1265,7 +1278,7 @@ class _AdminActionsCard extends StatelessWidget {
                 ? 'Tugas dialihkan ke driver pengganti.'
                 : taskProvider.actionError ?? 'Gagal mengalihkan tugas.',
           ),
-          backgroundColor: success ? Colors.green : Colors.red,
+          backgroundColor: success ? AppTheme.successColor : AppTheme.errorColor,
         ),
       );
     }
@@ -1338,7 +1351,7 @@ class _AdminActionsCard extends StatelessWidget {
                 ? 'Tugas berhasil dialihkan.'
                 : taskProvider.actionError ?? 'Gagal mengalihkan tugas.',
           ),
-          backgroundColor: success ? Colors.green : Colors.red,
+          backgroundColor: success ? AppTheme.successColor : AppTheme.errorColor,
         ),
       );
     }
@@ -1368,7 +1381,12 @@ class _DriverActionsCard extends StatelessWidget {
             // PENDING: Accept or Reject
             if (task.status == TaskStatus.PENDING) ...[
               ElevatedButton.icon(
-                onPressed: actionLoading ? null : () => _acceptTask(context),
+                onPressed: actionLoading
+                    ? null
+                    : () {
+                        HapticFeedback.lightImpact();
+                        _acceptTask(context);
+                      },
                 icon: actionLoading
                     ? const SizedBox(
                         width: 18,
@@ -1381,7 +1399,7 @@ class _DriverActionsCard extends StatelessWidget {
                     : const Icon(Icons.check),
                 label: Text(actionLoading ? 'Memproses...' : 'Terima Tugas'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.completedText,
+                  backgroundColor: AppTheme.primaryColor,
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(56),
                 ),
@@ -1389,11 +1407,16 @@ class _DriverActionsCard extends StatelessWidget {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed:
-                    actionLoading ? null : () => _showRejectDialog(context),
-                icon: const Icon(Icons.close, color: Colors.red),
+                    actionLoading
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            _showRejectDialog(context);
+                          },
+                icon: const Icon(Icons.close, color: AppTheme.errorColor),
                 label: const Text(
                   'Tolak Tugas',
-                  style: TextStyle(color: Colors.red),
+                  style: TextStyle(color: AppTheme.errorColor),
                 ),
               ),
             ],
@@ -1408,7 +1431,10 @@ class _DriverActionsCard extends StatelessWidget {
               ElevatedButton.icon(
                 onPressed: actionLoading
                     ? null
-                    : () => _updateStatus(context, task.status.nextStatus!),
+                    : () {
+                        HapticFeedback.lightImpact();
+                        _updateStatus(context, task.status.nextStatus!);
+                      },
                 icon: actionLoading
                     ? const SizedBox(
                         width: 18,
@@ -1448,12 +1474,12 @@ class _DriverActionsCard extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.done_all, color: Colors.green),
+                    Icon(Icons.done_all, color: AppTheme.successColor),
                     SizedBox(width: 8),
                     Text(
                       'Tugas selesai. Terima kasih!',
                       style: TextStyle(
-                        color: Colors.green,
+                        color: AppTheme.successColor,
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
@@ -1482,7 +1508,7 @@ class _DriverActionsCard extends StatelessWidget {
         label: const Text('Foto belum terkirim - Kirim Ulang'),
         style: ElevatedButton.styleFrom(
           minimumSize: const Size.fromHeight(56),
-          backgroundColor: Colors.orange.shade800,
+          backgroundColor: AppTheme.warningFg,
           foregroundColor: Colors.white,
         ),
       );
@@ -1546,7 +1572,7 @@ class _DriverActionsCard extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Status tugas: ${fresh.status.displayName}.'),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppTheme.warningColor,
         ),
       );
       return;
@@ -1562,7 +1588,7 @@ class _DriverActionsCard extends StatelessWidget {
                 ? 'Tugas diterima.'
                 : taskProvider.actionError ?? 'Gagal menerima tugas.',
           ),
-          backgroundColor: success ? Colors.green : Colors.red,
+          backgroundColor: success ? AppTheme.successColor : AppTheme.errorColor,
         ),
       );
     }
@@ -1580,7 +1606,7 @@ class _DriverActionsCard extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Status tugas: ${fresh.status.displayName}.'),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppTheme.warningColor,
         ),
       );
       return;
@@ -1627,7 +1653,7 @@ class _DriverActionsCard extends StatelessWidget {
                 Navigator.of(dialogContext).pop(reason);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
+                backgroundColor: AppTheme.errorColor,
                 foregroundColor: Colors.white,
               ),
               child: const Text('Tolak'),
@@ -1652,7 +1678,7 @@ class _DriverActionsCard extends StatelessWidget {
                 ? 'Tugas ditolak.'
                 : taskProvider.actionError ?? 'Gagal menolak tugas.',
           ),
-          backgroundColor: success ? Colors.orange : Colors.red,
+          backgroundColor: success ? AppTheme.warningColor : AppTheme.errorColor,
         ),
       );
     }
@@ -1672,7 +1698,7 @@ class _DriverActionsCard extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Status tugas: ${fresh.status.displayName}.'),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppTheme.warningColor,
         ),
       );
       return;
@@ -1684,7 +1710,7 @@ class _DriverActionsCard extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Tugas sudah selesai.'),
-          backgroundColor: Colors.orange,
+          backgroundColor: AppTheme.warningColor,
         ),
       );
       return;
@@ -1707,7 +1733,7 @@ class _DriverActionsCard extends StatelessWidget {
                 ? 'Status diperbarui ke ${newStatus.displayName}.'
                 : taskProvider.actionError ?? 'Gagal memperbarui status.',
           ),
-          backgroundColor: success ? Colors.green : Colors.red,
+          backgroundColor: success ? AppTheme.successColor : AppTheme.errorColor,
         ),
       );
       return;
@@ -1723,7 +1749,7 @@ class _DriverActionsCard extends StatelessWidget {
           ? 'Bukti $label sedang menunggu unggah. Tunggu hingga selesai.'
           : existing.lastError ?? 'Bukti $label belum dapat diselesaikan.';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: Colors.orange),
+        SnackBar(content: Text(message), backgroundColor: AppTheme.warningColor),
       );
       return;
     }
@@ -1782,7 +1808,7 @@ class _DriverActionsCard extends StatelessWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Tidak dapat mengakses galeri.'),
-              backgroundColor: Colors.red,
+              backgroundColor: AppTheme.errorColor,
             ),
           );
         }
@@ -1808,7 +1834,7 @@ class _DriverActionsCard extends StatelessWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Gagal membaca berkas foto.'),
-              backgroundColor: Colors.red,
+              backgroundColor: AppTheme.errorColor,
             ),
           );
         }
@@ -1839,16 +1865,16 @@ class _DriverActionsCard extends StatelessWidget {
         SnackBar(
           content: Text(_queueMessage(item)),
           backgroundColor: item.status == EvidenceQueueStatus.completed
-              ? Colors.green
+              ? AppTheme.successColor
               : failed
-              ? Colors.red
-              : Colors.orange,
+              ? AppTheme.errorColor
+              : AppTheme.warningColor,
         ),
       );
     } on EvidenceException catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message), backgroundColor: Colors.red),
+        SnackBar(content: Text(error.message), backgroundColor: AppTheme.errorColor),
       );
     }
   }
@@ -1954,10 +1980,10 @@ class _DriverActionsCard extends StatelessWidget {
       SnackBar(
         content: Text(message),
         backgroundColor: isError
-            ? Colors.red
+            ? AppTheme.errorColor
             : outcome == ExternalNavigationOutcome.ineligible
-            ? Colors.orange
-            : Colors.green,
+            ? AppTheme.warningColor
+            : AppTheme.successColor,
       ),
     );
   }
@@ -2024,7 +2050,7 @@ class _HistoryTile extends StatelessWidget {
                   entry.action.displayName,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
-                    fontSize: 13,
+                    fontSize: AppTheme.typeMeta,
                   ),
                 ),
                 if (entry.reason != null)
@@ -2034,7 +2060,7 @@ class _HistoryTile extends StatelessWidget {
                   ),
                 Text(
                   AppTime.format(entry.createdAt, 'dd MMM yyyy, HH:mm:ss'),
-                  style: TextStyle(fontSize: 13, color: AppTheme.textMuted),
+                  style: TextStyle(fontSize: AppTheme.typeMeta, color: AppTheme.textMuted),
                 ),
               ],
             ),

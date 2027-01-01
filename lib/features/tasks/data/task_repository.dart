@@ -68,6 +68,10 @@ class TaskRepository implements EvidenceRemoteStore {
     double? itemWidthCm,
     double? itemHeightCm,
     String? notes,
+    double? pickupLat,
+    double? pickupLng,
+    double? destinationLat,
+    double? destinationLng,
   }) async {
     try {
       final row = await _supabase.rpc(
@@ -87,10 +91,54 @@ class TaskRepository implements EvidenceRemoteStore {
           notes: notes,
         ),
       );
-      return Result.success(Task.fromJson(_asRow(row)));
+      var task = Task.fromJson(_asRow(row));
+      if (pickupLat != null ||
+          pickupLng != null ||
+          destinationLat != null ||
+          destinationLng != null) {
+        try {
+          await _updateTaskCoordinates(
+            task.taskId,
+            pickupLat: pickupLat,
+            pickupLng: pickupLng,
+            destinationLat: destinationLat,
+            destinationLng: destinationLng,
+          );
+          task = task.withAddressCoords(
+            pickupLat: pickupLat,
+            pickupLng: pickupLng,
+            destinationLat: destinationLat,
+            destinationLng: destinationLng,
+          );
+        } catch (_) {
+          // The task itself was already committed; coordinates are auxiliary.
+          // Do not turn a successful creation into a failure.
+        }
+      }
+      return Result.success(task);
     } catch (e) {
       return Result.failure(_mapError(e, fallback: 'Gagal membuat tugas.'));
     }
+  }
+
+  /// Stores the optional map-picked coordinates. The atomic RPCs are kept
+  /// unchanged; admin RLS already permits updating own task rows.
+  Future<void> _updateTaskCoordinates(
+    String taskId, {
+    required double? pickupLat,
+    required double? pickupLng,
+    required double? destinationLat,
+    required double? destinationLng,
+  }) async {
+    await _supabase
+        .from('tasks')
+        .update({
+          'pickup_lat': pickupLat,
+          'pickup_lng': pickupLng,
+          'destination_lat': destinationLat,
+          'destination_lng': destinationLng,
+        })
+        .eq('id', taskId);
   }
 
   /// Exact parameter map for `create_task_atomic_v2`.
@@ -146,6 +194,10 @@ class TaskRepository implements EvidenceRemoteStore {
     double? itemWidthCm,
     double? itemHeightCm,
     String? notes,
+    double? pickupLat,
+    double? pickupLng,
+    double? destinationLat,
+    double? destinationLng,
   }) async {
     try {
       final row = await _supabase.rpc(
@@ -166,7 +218,28 @@ class TaskRepository implements EvidenceRemoteStore {
           'p_notes': (notes ?? '').trim(),
         },
       );
-      return Result.success(Task.fromJson(_asRow(row)));
+      final task = Task.fromJson(_asRow(row));
+      try {
+        await _updateTaskCoordinates(
+          taskId,
+          pickupLat: pickupLat,
+          pickupLng: pickupLng,
+          destinationLat: destinationLat,
+          destinationLng: destinationLng,
+        );
+        return Result.success(
+          task.withAddressCoords(
+            pickupLat: pickupLat,
+            pickupLng: pickupLng,
+            destinationLat: destinationLat,
+            destinationLng: destinationLng,
+          ),
+        );
+      } catch (_) {
+        // Details were saved; coordinate update failure is surfaced via the
+        // unchanged row rather than failing the whole save.
+        return Result.success(task);
+      }
     } catch (e) {
       return Result.failure(_mapError(e, fallback: 'Gagal menyimpan perubahan tugas.'));
     }

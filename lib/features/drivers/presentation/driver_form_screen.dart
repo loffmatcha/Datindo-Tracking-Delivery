@@ -7,6 +7,8 @@ import 'package:dispatch_tracking/features/drivers/domain/driver_model.dart';
 import 'package:dispatch_tracking/core/constants/app_constants.dart';
 import 'package:dispatch_tracking/core/utils/vehicle_icons.dart';
 import 'package:dispatch_tracking/core/utils/widgets.dart';
+import 'package:dispatch_tracking/core/utils/responsive.dart';
+import 'package:dispatch_tracking/app/theme/app_theme.dart';
 
 /// Driver create/edit form (Admin).
 class DriverFormScreen extends StatefulWidget {
@@ -51,7 +53,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Hanya Admin yang dapat mengelola akun driver.'),
-          backgroundColor: Colors.red,
+          backgroundColor: AppTheme.errorColor,
         ),
       );
       return;
@@ -86,7 +88,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(result.error ?? 'Gagal membuat akun driver.'),
-              backgroundColor: Colors.red,
+              backgroundColor: AppTheme.errorColor,
             ),
           );
         }
@@ -107,7 +109,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
                   ? 'Data driver diperbarui.'
                   : 'Driver baru berhasil ditambahkan.',
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: AppTheme.successColor,
           ),
         );
         Navigator.of(context).pop();
@@ -115,7 +117,7 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(driverProvider.error ?? 'Gagal menyimpan.'),
-            backgroundColor: Colors.red,
+            backgroundColor: AppTheme.errorColor,
           ),
         );
       }
@@ -134,26 +136,55 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
     }
 
     return Scaffold(
+      bottomNavigationBar: BottomActionBar(
+        child: Consumer<DriverProvider>(
+          builder: (context, dp, _) {
+            return ElevatedButton(
+              onPressed: dp.isLoading ? null : _handleSave,
+              child: dp.isLoading
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(isEditing ? 'Simpan Perubahan' : 'Tambah Driver'),
+            );
+          },
+        ),
+      ),
       appBar: AppBar(
         title: Text(isEditing ? 'Edit Driver' : 'Tambah Driver'),
         actions: [
           if (isEditing)
             IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
+              icon: const Icon(Icons.delete, color: AppTheme.errorColor),
               onPressed: () async {
                 final confirmed = await showConfirmDialog(
                   context,
                   title: 'Hapus Driver',
-                  message: 'Apakah Anda yakin ingin menghapus driver ini?',
+                  message: 'Yakin hapus driver ini? Akun login driver akan dihapus permanen.',
+                  confirmText: 'Hapus',
                   isDanger: true,
                 );
-                if (confirmed && context.mounted) {
-                  final success = await context
-                      .read<DriverProvider>()
-                      .deleteDriver(widget.driver!.id);
-                  if (success && context.mounted) {
-                    Navigator.of(context).pop();
-                  }
+                if (!confirmed || !context.mounted) return;
+                final provider = context.read<DriverProvider>();
+                final success = await provider.deleteDriver(widget.driver!.id);
+                if (!context.mounted) return;
+                if (success) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Driver berhasil dihapus.'),
+                      backgroundColor: AppTheme.successColor,
+                    ),
+                  );
+                  Navigator.of(context).pop();
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(provider.error ?? 'Gagal menghapus driver.'),
+                      backgroundColor: AppTheme.errorColor,
+                    ),
+                  );
                 }
               },
             ),
@@ -247,31 +278,6 @@ class _DriverFormScreenState extends State<DriverFormScreen> {
                     .toList(),
                 onChanged: (v) => setState(() => _selectedVehicleType = v),
                 validator: (v) => v == null ? 'Pilih jenis kendaraan.' : null,
-              ),
-              const SizedBox(height: 32),
-
-              Consumer<DriverProvider>(
-                builder: (context, dp, _) {
-                  return ElevatedButton(
-                    onPressed: dp.isLoading ? null : _handleSave,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: dp.isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(
-                            isEditing ? 'Simpan Perubahan' : 'Tambah Driver',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  );
-                },
               ),
             ],
           ),
